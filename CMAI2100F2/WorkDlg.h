@@ -71,6 +71,8 @@ public:
 	CStaticCS		m_stcMesOnline;
 	CButtonCS		m_btnNGLotEnd;
 
+	CButton            m_btnPDT;
+
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV 지원입니다.
 

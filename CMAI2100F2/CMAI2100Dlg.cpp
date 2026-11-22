@@ -135,6 +135,9 @@ BOOL CCMAI2100Dlg::OnInitDialog()
 
 	Set_MainState(STATE_READY);
 
+	gDown.bDownClear = TRUE;
+	gDown.bDownHappen = FALSE;
+
 	return TRUE;  // 포커스를 컨트롤에 설정하지 않으면 TRUE를 반환합니다.
 }
 
@@ -280,10 +283,7 @@ void CCMAI2100Dlg::OnShowWindow(BOOL bShow, UINT nStatus)
 		g_objAJinAXL.Write_Output(0);
 	}
 	for(int i=0; i<7; i++) gData.dwSlideTime[i] = 0;
-
-	gDown.bDownClear = TRUE;
-	gDown.bDownHappen = FALSE;
-
+	
 	theApp.uSleep(1000);
 
 	Clear_JobData();
@@ -579,12 +579,9 @@ void CCMAI2100Dlg::Set_MainState(int nState)
 		pDY13->oBuzzerBit2 = FALSE;
 		pDY13->oBuzzerBit3 = FALSE;
 		pDY13->oBuzzerBit4 = FALSE;
-	} 
-	else if( nState == STATE_READY)
+	} 	
+	else 
 	{
-		//Pass
-	}
-	else {
 		int nAlmType = 0;
 		if (bBuzzer2) nAlmType = 1;
 

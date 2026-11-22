@@ -115,16 +115,6 @@ void CErrorDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 
 		strErrNo.Format("%04d", m_nErrNo); 
 
-		if(gDown.bDownHappen && !gDown.bDownClear)
-		{
-			//pass
-		}
-		else
-		{
-			gDown.strErrNo.Format("%04d", m_nErrNo);
-			gDown.nErrorNo = m_nErrNo;
-		}        
-
 		m_stcErrNo.SetWindowText(strErrNo);
 		
 		if (gData.nLanguage == 0) strErrPick = gsCurrentDir + "\\System\\ErrorList_KOR.ini";
@@ -281,7 +271,14 @@ void CErrorDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 
 		gData.sAlarmList[0].Format("[%s] %s", strErrNo, m_strErrMsg);
 
-		g_objMesAgent.Set_ErrorUpdate(1, strErrNo, gAlm.sAlmCatMajor);
+
+		if(!gDown.bDownHappen && gDown.bDownClear)
+		{
+			gDown.nErrorNo = m_nErrNo;
+			gDown.strErrNo.Format("%04d", m_nErrNo);
+			g_objMesAgent.Set_ErrorUpdate(1, gDown.strErrNo, gAlm.sAlmCatMajor);
+		}        
+
 		Set_SPCError(m_nErrNo, m_strErrMsg);
 		Set_AlarmLog(m_nErrNo, m_strErrMsg);
 		strLog.Format("%s,%s,%s", m_strLotID, strErrNo, m_strErrMsg);
@@ -313,8 +310,7 @@ void CErrorDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 		m_stcErrPos[nErrorPos].Set_Color(RGB(0xFF, 0xFF, 0xFF), RGB(0xFF, 0x00, 0x00));
 		
 		gDown.bDownHappen = TRUE;
-		gDown.bDownClear = FALSE;
-		gDown.bPDT = FALSE;
+		gDown.bDownClear = FALSE;		
 
  		g_objInspector.Set_StatusUpdate(INSPECTOR_ALL, 4);
 		g_objDispatcher.Set_StatusUpdate(2);	// 0:Stop, 1:Run, 2:Error

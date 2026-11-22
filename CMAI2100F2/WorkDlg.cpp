@@ -82,6 +82,8 @@ void CWorkDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_BTN_NGLOT_END, m_btnNGLotEnd);
 	DDX_Control(pDX, IDC_BUTTON2, m_BtnTest2);
 	DDX_Control(pDX, IDC_BUTTON3, m_BtnTest3);
+
+	DDX_Control(pDX, IDC_BTN_PDT, m_btnPDT);
 }
 
 BEGIN_MESSAGE_MAP(CWorkDlg, CDialogEx)
@@ -263,15 +265,15 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 		g_objLogFile.Save_HandlerLog("[Work Mode] STOP S/W push");
 		m_rdoWorkStop.SetCheck(TRUE);		
 	}
-/*
-	if (pDX13->iElevator1Sw) ElevatorOpen(1);
-	if (pDX13->iElevator2Sw) ElevatorOpen(2);
-	if (pDX13->iElevator3Sw) ElevatorOpen(3);
-	if (pDX13->iElevator4Sw) ElevatorOpen(4);
-	if (pDX13->iElevator5Sw) ElevatorOpen(5);
-	if (pDX13->iElevator6Sw) ElevatorOpen(6);
-	if (pDX13->iElevator7Sw) ElevatorOpen(7);
-*/
+	if(!gDown.bDownClear && gDown.bDownHappen)
+	{
+		m_btnPDT.EnableWindow(FALSE);
+	}
+
+	if(gDown.bPDT)
+	{
+		m_rdoWorkStart.EnableWindow(FALSE);
+	}
 
 	Display_Status();
 
@@ -314,9 +316,12 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 						g_objMesAgent.Set_DownActionReport("", "", gDown.sDownStartTime, gDown.sDownEndTime, gDown.nErrorNo , atoi(gAlm.sAlmCatMajor), gDown.strErrMsg);
 					}                    
 				}
-				gDown.bDownClear = TRUE;
-				gDown.bDownHappen = FALSE;
 
+				while(!gDown.bDownClear)// down report block 
+				{
+					g_objCommon.DoEvents();
+				} 
+			
 				m_bAutoRunning = TRUE;
 				g_objCommon.Locking_MainDoor(TRUE, TRUE);
 				pMainDlg->Enable_ModeButton(FALSE);
@@ -332,7 +337,20 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 				g_objMesAgent.Set_EquipState(eEquipState::RUN);	
 				g_objMesAgent.Set_UnitState(eEquipState::RUN);
 
-			} else {
+				if(gLot.dwStopStart != 0)
+				{	
+					gLot.dwStopEnd = GetTickCount() - gLot.dwStopStart;
+					for(int i = 0; i < 30; i++) 
+					{
+						gLot.dwStopTime[i] += gLot.dwStopEnd;			
+					}
+					gLot.dwStopStart = 0;
+					gLot.dwStopEnd = 0;
+				}
+				m_btnPDT.EnableWindow(FALSE);
+			} 
+			else
+			{
 				g_objCommon.Show_Error(40);		// 초기화 완료 에러
 			}
 
@@ -363,19 +381,27 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 			pMainDlg->Save_EquipRunTime();
 			g_objCommon.Save_MotionPos();
 
-			pMainDlg->Set_MainState(STATE_NONE);
+			pMainDlg->Set_MainState(STATE_READY);
 			dwStopSTime = GetTickCount();
-			g_objMesAgent.Set_EquipState(eEquipState::IDLE);	
-			g_objMesAgent.Set_UnitState(eEquipState::IDLE);
+
+			if(gDown.bDownClear && !gDown.bDownHappen)
+			{
+				g_objMesAgent.Set_EquipState(eEquipState::IDLE);	
+				g_objMesAgent.Set_UnitState(eEquipState::IDLE);	
+			}			
 
 			gLot.dwErrorStart = 0;
 			gLot.dwStopStart = 0;
 			gLot.dwStopStart = GetTickCount();
 
-
+			for(int i = 0; i < 3; i++) 
+			{
+				//gLot.nStopCount[i]++;		
+			}
 		}
 		else // Stop
 		{				
+			m_btnPDT.EnableWindow(TRUE);
 			int nState = pMainDlg->Get_MainState();
 			if (nState != STATE_ALARM && nState != STATE_EMER) g_objCommon.Check_MainEmgAir();
 		}
@@ -566,35 +592,12 @@ void CWorkDlg::OnBnClickedRdoSlectNo(UINT nID)
 }
 
 void CWorkDlg::OnBnClickedRdoWorkStart()
-{
-
-	if(gLot.dwStopStart != 0)
-	{    
-		gLot.dwStopEnd = GetTickCount() - gLot.dwStopStart;
-		for(int i = 0; i < 6; i++) 
-		{
-			gLot.dwStopTime[i] += gLot.dwStopEnd;            
-		}
-		gLot.dwStopStart = 0;
-		gLot.dwStopEnd = 0;
-	}
-
+{	
 	g_objLogFile.Save_HandlerLog("[Work Mode] START button push");
 }
 
 void CWorkDlg::OnBnClickedRdoWorkStop()
 {
-	CCMAI2100Dlg *pMainDlg = (CCMAI2100Dlg*)AfxGetMainWnd();
-	pMainDlg->Set_MainState(STATE_NONE);
-	dwStopSTime = GetTickCount();
-	g_objMesAgent.Set_EquipState(eEquipState::IDLE);	
-	g_objMesAgent.Set_UnitState(eEquipState::IDLE);
-	
-	gLot.dwErrorStart = 0;
-	gLot.dwStopStart = 0;
-	gLot.dwStopStart = GetTickCount();
-
-
 	g_objLogFile.Save_HandlerLog("[Work Mode] STOP button push");
 }
 
@@ -1516,7 +1519,7 @@ void CWorkDlg::Reset_AlarmLog()
 	g_objLogFile.Save_SpcErrorLog(strLog, gAlm.sLotID);
 
 	strErrNo.Format("%04d", gAlm.nAlmNo);
-	g_objMesAgent.Set_ErrorUpdate(0, strErrNo, gAlm.sAlmCatMajor);
+	//g_objMesAgent.Set_ErrorUpdate(0, strErrNo, gAlm.sAlmCatMajor);
 
 	if (gAlm.nPortNo > 0) {
 		/*gLot.dwErrorTime[gAlm.nPortNo-1] += gAlm.dwProcTime; */
@@ -2597,7 +2600,11 @@ void CWorkDlg::OnBnClickedBtnBuzzerOff()
 void CWorkDlg::OnBnClickedBtnPdt()
 {
 	EQUIP_DATA *pEquipData = g_objDataManager.Get_pEquipData();
-	if (!pEquipData->bUseMES) return;
+	if (!pEquipData->bUseMES) 
+	{
+		AfxMessageBox("MES 사용 체크 바랍니다.");
+		return;
+	}
 
 	if(!g_objMesAgent.Is_Connected() || !g_objMesAgent.Is_HostOnline())
 	{
