@@ -146,42 +146,6 @@ void CInitialDlg::OnTimer(UINT_PTR nIDEvent)
 			{
 				if (g_objCommon.Check_TraySlide(9))
 				{
-					//Down Report Show                 
-					int nTerm = (int)(GetTickCount() - gDown.dwDownStartTick);
-					if (nTerm > pEquipData->nDownActionTime * 1000 && !g_dlgDownReport.IsWindowVisible() 
-						&& gDown.bDownHappen && !gDown.bDownClear)
-					{
-						if(g_objMesAgent.Is_Connected() && g_objMesAgent.Is_HostOnline())
-						{
-							g_dlgDownReport.m_bStart = TRUE;
-
-							gDown.dwDownStartTick = GetTickCount();
-
-							CTime CurTime = CTime::GetCurrentTime(); 
-							CurTime -= pEquipData->nNoWorkTime;
-							g_dlgDownReport.m_dwStartTime = GetTickCount();
-							g_dlgDownReport.m_strStartTime.Format("%04d%02d%02d%02d%02d%02d", CurTime.GetYear(), CurTime.GetMonth(), CurTime.GetDay(), CurTime.GetHour(), CurTime.GetMinute(), CurTime.GetSecond());
-
-							CString strLog;
-							strLog.Format("Down Report Ω√¿€\t%s", g_dlgDownReport.m_strStartTime);
-							g_objLogFile.Save_HandlerLog(strLog);
-
-							g_dlgDownReport.ShowWindow(TRUE);
-						}					
-					}
-					else if(gDown.bDownHappen)
-					{
-						if(g_objMesAgent.Is_Connected() && g_objMesAgent.Is_HostOnline())
-						{
-							CTime CurTime = CTime::GetCurrentTime(); 
-							CString sDownStartTime, sDownEndTime;
-							
-							gDown.sDownEndTime.Format("%04d%02d%02d%02d%02d%02d", CurTime.GetYear(), CurTime.GetMonth(), CurTime.GetDay(), CurTime.GetHour(), CurTime.GetMinute(), CurTime.GetSecond());
-
-							g_objMesAgent.Set_DownActionReport("", "", gDown.sDownStartTime, gDown.sDownEndTime, gDown.nErrorNo , atoi(gAlm.sAlmCatMajor), gDown.strErrMsg);
-						}                    
-					}
-				
 					m_bInitialRunning = TRUE;
 
 					g_objCommon.Locking_MainDoor(TRUE, TRUE);

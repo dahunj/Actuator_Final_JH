@@ -337,45 +337,13 @@ void CInspector::Get_InspectComplete(int nInspector, CString sType, CString sLot
 	// 종료/재사용된 포트의 늦은 패킷과 동일 카메라 중복 응답을 제외한다.
 	if (sLotID != gLot.sLotID[nPortNo-1] || gLot.bOcapFinalized[nPortNo-1] ||
 		gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][0] > 2 ||
-		gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] > 2) {
+		gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] > 2) 
+	{
 		 sLog.Format("[OCAP] Ignore stale/duplicate COMPLETE Lot(%s) Port(%d) Tray(%d) CM(%d) Vision(%d)", sLotID, nPortNo, nTrayNo, nCMNo, nVNo);
 		g_objLogFile.Save_HandlerLog(sLog); return;
 	}
 
-	if (pEquipData->bUseNGSize && pEquipData->bUseNtoNG) 
-	{		
-		if (sJudge == "M" || sJudge == "X" || sJudge == "R") 
-		{	
-			sLog.Format("[Overrided] Vision:%s, LotID:%s, PortNo:%s, TrayNo:%s, ModuleNo:%s, Overrided from %s to \"G\"", sType, sLotID, sPortNo, sTrayNo, sCMNo, sJudge);
-			//StartLoggingThread(m_sLog);
-			sJudge = "G";
-		}
-	}
-	else if(pEquipData->bUseNtoNG && !pEquipData->bUseNGSize)
-	{
-
-		if ( sJudge == "M" || sJudge == "X" || sJudge == "R"
-			|| sJudge == "S" || sJudge == "T" || sJudge == "W") 
-		{
-			sLog.Format("[Overrided] Vision:%s, LotID:%s, PortNo:%s, TrayNo:%s, ModuleNo:%s, Overrided from %s to \"G\"", sType, sLotID, sPortNo, sTrayNo, sCMNo, sJudge);
-			//StartLoggingThread(m_sLog);
-			sJudge = "G"; 		
-		}			
-	}
-	else if(!pEquipData->bUseNtoNG && pEquipData->bUseNGSize)
-	{
-
-		if ( sJudge == "M" || sJudge == "X" || sJudge == "R" || sJudge == "N") 
-		{
-			sLog.Format("[Overrided] Vision:%s, LotID:%s, PortNo:%s, TrayNo:%s, ModuleNo:%s, Overrided from %s to \"G\"", sType, sLotID, sPortNo, sTrayNo, sCMNo, sJudge);
-			//StartLoggingThread(m_sLog);
-			sJudge = "G"; 		
-		}			
-	}
-	else if(!pEquipData->bUseNtoNG && !pEquipData->bUseNGSize)
-	{
-		//PASS				
-	}
+	
 	if ((sType == "B1" || sType == "AG") && sNGCode == "MC") sNGCode = "MCBTM";
 
 	if		(sJudge == "G") gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] = 2;	//Good
@@ -386,8 +354,10 @@ void CInspector::Get_InspectComplete(int nInspector, CString sType, CString sLot
 	else if (sJudge == "X") gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] = 5;	//외관불량(Ros X)
 	else if (sJudge == "M") gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] = 6;	//외관불량(Ros 판정)
 	else					gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] = 3;	//외관불량(ROS x)
+	
 	if (sJudge == "G") gLot.sNGCode_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] = "";
 	else			   gLot.sNGCode_I[nPortNo-1][nTrayNo-1][nCMNo-1][nVNo] = sNGCode;
+
 	if (sJudge != "G" && sNGCode.GetLength() > 0) gLot.sNGCode_I[nPortNo-1][nTrayNo-1][nCMNo-1][0] = sNGCode;
 	gLot.nImageCnt[nPortNo-1][nTrayNo-1][nCMNo-1] = gLot.nImageCnt[nPortNo-1][nTrayNo-1][nCMNo-1] + nImage;
 

@@ -288,44 +288,43 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 
 			if (g_objSequenceInit.Get_InitComplete()) 
 			{
-				//Down Report Show                 
-				int nTerm = (int)(GetTickCount() - gDown.dwDownStartTick);
-				if (nTerm > pEquipData->nDownActionTime * 1000 && !g_dlgDownReport.IsWindowVisible() 
-					&& gDown.bDownHappen && !gDown.bDownClear)
+				if(g_objMesAgent.Is_Connected() && g_objMesAgent.Is_HostOnline())
 				{
-					 if(g_objMesAgent.Is_Connected() && g_objMesAgent.Is_HostOnline())
-					 {
-						 g_dlgDownReport.m_bStart = TRUE;
+					//Down Report Show                 
+					int nTerm = (int)(GetTickCount() - gDown.dwDownStartTick);
+					if (nTerm > pEquipData->nDownActionTime * 1000 && !g_dlgDownReport.IsWindowVisible() 
+						&& gDown.bDownHappen && !gDown.bDownClear)
+					{
 
-						 gDown.dwDownStartTick = GetTickCount();
+						g_dlgDownReport.m_bStart = TRUE;
 
-						 CTime CurTime = CTime::GetCurrentTime(); 
-						 CurTime -= pEquipData->nNoWorkTime;
-						 g_dlgDownReport.m_dwStartTime = GetTickCount();
-						 g_dlgDownReport.m_strStartTime.Format("%04d%02d%02d%02d%02d%02d", CurTime.GetYear(), CurTime.GetMonth(), CurTime.GetDay(), CurTime.GetHour(), CurTime.GetMinute(), CurTime.GetSecond());
+						gDown.dwDownStartTick = GetTickCount();
 
-						 CString strLog;
-						 strLog.Format("Down Report 시작\t%s", g_dlgDownReport.m_strStartTime);
-						 g_objLogFile.Save_HandlerLog(strLog);
+						CTime CurTime = CTime::GetCurrentTime(); 
+						CurTime -= pEquipData->nNoWorkTime;
+						g_dlgDownReport.m_dwStartTime = GetTickCount();
+						g_dlgDownReport.m_strStartTime.Format("%04d%02d%02d%02d%02d%02d", CurTime.GetYear(), CurTime.GetMonth(), CurTime.GetDay(), CurTime.GetHour(), CurTime.GetMinute(), CurTime.GetSecond());
 
-						 g_dlgDownReport.ShowWindow(TRUE);
-					 }					
-				}
-				else if(gDown.bDownHappen)
-				{
-					if(g_objMesAgent.Is_Connected() && g_objMesAgent.Is_HostOnline())
+						CString strLog;
+						strLog.Format("Down Report 시작\t%s", g_dlgDownReport.m_strStartTime);
+						g_objLogFile.Save_HandlerLog(strLog);
+
+						g_dlgDownReport.ShowWindow(TRUE);
+
+						while(!gDown.bDownClear)// down report block 
+						{
+							g_objCommon.DoEvents();
+						} 
+					}	
+					else if(gDown.bDownHappen)
 					{
 						CTime CurTime = CTime::GetCurrentTime(); 					
 						gDown.sDownEndTime.Format("%04d%02d%02d%02d%02d%02d", CurTime.GetYear(), CurTime.GetMonth(), CurTime.GetDay(), CurTime.GetHour(), CurTime.GetMinute(), CurTime.GetSecond());
 						g_objMesAgent.Set_DownActionReport("", "", gDown.sDownStartTime, gDown.sDownEndTime, gDown.nErrorNo , atoi(gAlm.sAlmCatMajor), gDown.strErrMsg);
-					}                    
+					}
 				}
-
-				while(!gDown.bDownClear)// down report block 
-				{
-					g_objCommon.DoEvents();
-				} 
-			
+				
+				
 				m_bAutoRunning = TRUE;
 				g_objCommon.Locking_MainDoor(TRUE, TRUE);
 				pMainDlg->Enable_ModeButton(FALSE);

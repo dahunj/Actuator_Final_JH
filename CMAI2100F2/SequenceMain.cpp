@@ -1051,9 +1051,12 @@ BOOL CSequenceMain::Check_InspectDone(int nPNo, int nPortNo, int nTrayNo)
 	BOOL bUseVision = TRUE;
 	if (nPNo < 1 || nPNo > 2 || nPortNo < 1 || nPortNo > 6 || nTrayNo < 1 || nTrayNo > 10) return FALSE;
 
-	if (m_pEquipData->bUsePassGood) {
-		for(int i=0; i<8; i++) {
-			if (gData.InfoUnloadPick[nPNo-1][i] > 0) {
+	if (m_pEquipData->bUsePassGood)
+	{
+		for(int i=0; i<8; i++)
+		{
+			if (gData.InfoUnloadPick[nPNo-1][i] > 0) 
+			{
 				gData.InfoUnloadPick[nPNo-1][i] = 2;
 			}
 		}
@@ -1061,9 +1064,11 @@ BOOL CSequenceMain::Check_InspectDone(int nPNo, int nPortNo, int nTrayNo)
 	}
 
 	if (!m_pEquipData->bUseBottom && !m_pEquipData->bUseTop1 && !m_pEquipData->bUseTop2 && !m_pEquipData->bUseBotAng && !m_pEquipData->bUseTopAng) bUseVision = FALSE;
-	if (!gData.bUseDryRun && bUseVision) {
+	if (!gData.bUseDryRun && bUseVision)
+	{
 		Set_InspectDone(nPNo, nPortNo, nTrayNo);
-		for (int i = 0; i < 8; i++) {
+		for (int i = 0; i < 8; i++) 
+		{
 			if (gData.InfoUnloadPick[nPNo-1][i] == 1) return FALSE;
 		}
 	}
@@ -1094,12 +1099,48 @@ void CSequenceMain::Set_InspectDone(int nPNo, int nPortNo, int nTrayNo)
 	if (nPNo < 1 || nPNo > 2 || nPortNo < 1 || nPortNo > 6 || nTrayNo < 1 || nTrayNo > 10 ) return;
 
 	int nCno = gData.InfoUnloadPick[nPNo-1][9] - 1;
-	for(int i=0; i<8; i++) {
+	for(int i=0; i<8; i++) 
+	{
 		if ((i+nCno) >= 40) break;
 
-		if (gData.InfoUnloadPick[nPNo-1][i] > 0) {
-			if (gLot.nJudge_I[nPortNo-1][nTrayNo-1][i+nCno][0] > 0) {
+		if (gData.InfoUnloadPick[nPNo-1][i] > 0) 
+		{
+			if (gLot.nJudge_I[nPortNo-1][nTrayNo-1][i+nCno][0] > 0)
+			{
+				//pre input 
 				gData.InfoUnloadPick[nPNo-1][i] = gLot.nJudge_I[nPortNo-1][nTrayNo-1][i+nCno][0];
+
+				if (m_pEquipData->bUseNGSize && m_pEquipData->bUseNtoNG) 
+				{
+					if(gData.InfoUnloadPick[nPNo-1][i] == 3 || gData.InfoUnloadPick[nPNo-1][i] == 4
+						|| (gData.InfoUnloadPick[nPNo-1][i] == 5 && gLot.nSpecialNG[nPortNo-1][nTrayNo-1][i+nCno] != 1) || gData.InfoUnloadPick[nPNo-1][i] == 6)
+					{
+						if(!m_pEquipData->bUseROS)
+						{
+							gData.InfoUnloadPick[nPNo-1][i] = 2;    
+						}
+						else
+						{
+							//pass to ROS, See Set_ROSDone    
+						}                                        
+					}                    
+				}
+				else if(m_pEquipData->bUseNtoNG && !m_pEquipData->bUseNGSize)
+				{
+					if(gData.InfoUnloadPick[nPNo-1][i] == 7 || gData.InfoUnloadPick[nPNo-1][i] == 8 || gData.InfoUnloadPick[nPNo-1][i] == 9 )
+					{
+						//Overwrite "Good" over "Size-NG"
+						gData.InfoUnloadPick[nPNo-1][i] = 2;                                            
+					}                    
+				}
+				else if(!m_pEquipData->bUseNtoNG && m_pEquipData->bUseNGSize)
+				{
+					if(gData.InfoUnloadPick[nPNo-1][i] == 5 && gLot.nSpecialNG[nPortNo-1][nTrayNo-1][i+nCno] == 1 )
+					{
+						//Overwrite "Good" over "Special-NG"
+						gData.InfoUnloadPick[nPNo-1][i] = 2;                    
+					}                    
+				}       
 			}
 		}
 	}
@@ -1150,8 +1191,10 @@ BOOL CSequenceMain::Check_ROSDone(int nPNo, int nPortNo, int nTrayNo)
 	if (gData.bUseDryRun || gData.bCycleStop || !m_pEquipData->bUseROS || m_pEquipData->bUsePassGood) return TRUE;
 
 	int nCNo = gData.InfoUnloadPick[nPNo-1][9];
-	for(int i = 0; i < 8; i++) {
-		if (gData.InfoUnloadPick[nPNo-1][i] > 0) {
+	for(int i = 0; i < 8; i++)
+	{
+		if (gData.InfoUnloadPick[nPNo-1][i] > 0) 
+		{
 			if (!g_objDispatcher.Is_JudgeDone(nPortNo, nTrayNo, i + nCNo)) return FALSE;
 		}
 	}
@@ -1168,10 +1211,22 @@ void CSequenceMain::Set_ROSDone(int nPNo, int nPortNo, int nTrayNo)
 	for(int i=0; i<8; i++) {
 		if ((i+nCno) >= 40) break;
 
-		if (gData.InfoUnloadPick[nPNo-1][i] > 0) {
-			if (gLot.nJudge_R[nPortNo-1][nTrayNo-1][i+nCno] > 0) {
-				if (gLot.nJudge_R[nPortNo-1][nTrayNo-1][i+nCno] == 2) gData.InfoUnloadPick[nPNo-1][i] = 2;	//ROS_OK
-				else												  gData.InfoUnloadPick[nPNo-1][i] = 4;	//ROS_Marginal
+		if (gData.InfoUnloadPick[nPNo-1][i] > 0) 
+		{
+			if (gLot.nJudge_R[nPortNo-1][nTrayNo-1][i+nCno] > 0) 
+			{
+				if (gLot.nJudge_R[nPortNo-1][nTrayNo-1][i+nCno] == 2) 
+				{
+					gData.InfoUnloadPick[nPNo-1][i] = 2;    //ROS_OK
+				}
+				else if(m_pEquipData->bUseNGSize || m_pEquipData->bUseNtoNG)
+				{
+					gData.InfoUnloadPick[nPNo-1][i] = 2;    //ROS_OK
+				}
+				else
+				{
+					gData.InfoUnloadPick[nPNo-1][i] = 4;    //ROS_Marginal
+				}                    											  
 			}
 		}
 	}
@@ -1395,8 +1450,10 @@ BOOL CSequenceMain::Get_TrayPosition(int nPNo, int nJobNo, int nPosX, int nPosY,
 int CSequenceMain::Check_NGExist(int nPNo, int &nJNo)
 {
 	nJNo = 0;
-	for(int i=0; i<8; i++) {
-		if (gData.InfoUnloadPick[nPNo-1][i] > 2) {
+	for(int i=0; i<8; i++)
+	{
+		if (gData.InfoUnloadPick[nPNo-1][i] > 2) 
+		{
 			nJNo = gData.InfoUnloadPick[nPNo-1][i];
 			return (i+1);
 		}
@@ -1545,6 +1602,8 @@ BOOL CSequenceMain::Set_LotStart(CString sLotID, int nPortNo)
 	gLot.nRunPortNo = nPortNo;
 	gLot.bOcapFinalized[nNo] = FALSE;
 
+	gLot.nUnitNgCount[nNo] = 0;
+
 	g_objDispatcher.Set_LotStart(nPortNo);
 	gData.sLotID_Start = gLot.sLotID[nNo];
 	g_objMesAgent.Set_LotStart(1, nNo, gLot.sLotID[nNo], gLot.sRecipeName[nNo], gLot.nCmCount[nNo]);
@@ -1644,7 +1703,7 @@ void CSequenceMain::Set_LotEnd(CString sLotID, int nPortNo)
 	g_objLogFile.Save_OperatingRatio(sLog);
 
 	g_objMesAgent.Set_LotEnd(nNo, gLot.sLotID[nNo], gMes.sHostRecipe[nNo], gMes.nHostCmCount[nNo], gLot.nGoodCount[nNo], gLot.nNgCount[nNo]+gLot.nSkipCount[nNo]);
-	g_objMesAgent.Set_UnitMaterialCount(gMes.nHostCmCount[nNo], nPortNo, gMes.nHostCmCount[nNo], gLot.nGoodCount[nNo], gLot.nNgCount[nNo]+gLot.nSkipCount[nNo]);
+	g_objMesAgent.Set_UnitMaterialCount(gMes.nHostCmCount[nNo], nPortNo, gMes.nHostCmCount[nNo], gLot.nGoodCount[nNo], gLot.nUnitNgCount[nNo]+gLot.nSkipCount[nNo]);
 	g_objInspector.Set_LotEnd(INSPECTOR_ALL, gLot.sLotID[nNo], nPortNo);
 	g_objDispatcher.Set_LotEnd(nPortNo);
 
@@ -8428,7 +8487,8 @@ BOOL CSequenceMain::Run_UnloadPicker1()
 	static int n1VNo, n1NSNo, n1ModuleNo, n1PosX, n1PosY, n1UP, n1UT, n1UM, nJudgeNo1;
 	static double d1PosX, d1PosY;
 
-	switch (m_nUnloadPicker1Case) {
+	switch (m_nUnloadPicker1Case) 
+	{
 	case 0:	// Wait
 		n1VNo = 0;
 		if (m_nVisionStage1Case == 30) n1VNo = 1;
@@ -8656,8 +8716,18 @@ BOOL CSequenceMain::Run_UnloadPicker1()
 		}
 		break;
 	case 28:
-		if (g_objCommon.Get_UnloadPickerUp(n1No)) {
+		if (g_objCommon.Get_UnloadPickerUp(n1No)) 
+		{
 			m_tUnloadPicker1Loop.Takt_Save(18, 13); m_tUnloadPicker1Loop.Takt_Start(18, 14); 
+
+			if(gData.InfoUnloadPick[n1No-1][n1ModuleNo-1] == 7 
+				|| gData.InfoUnloadPick[n1No-1][n1ModuleNo-1] == 8 
+				|| gData.InfoUnloadPick[n1No-1][n1ModuleNo-1] == 9 
+				|| (gData.InfoUnloadPick[n1No-1][n1ModuleNo-1] == 5 && gLot.nSpecialNG[n1UP][n1UT][n1UM+n1ModuleNo-1] == 1))
+			{
+				gLot.nUnitNgCount[n1UP]++;
+			}            
+
 			gLot.nNgCount[n1UP]++;	gLot.nTrayPutCnt[n1UP][1]++;
 			if (Check_EmptyNGTray()) gLot.nOutTrayCnt[n1UP][1]++;
 
@@ -8674,7 +8744,8 @@ BOOL CSequenceMain::Run_UnloadPicker1()
 			gLot.nHistory[n1UP][n1UT][n1UM+n1ModuleNo-1][8] = n1NSNo-4;
 			g_objLogFile.Save_OutTrayNLog(n1UP+1, n1UT+1, n1UM+n1ModuleNo); 
 			g_objMesAgent.Set_CmEnd(1, n1UP+1, n1UT+1, n1UM+n1ModuleNo, (n1PosY-1) * 4 + n1PosX, gLot.nJudge_R[n1UP][n1UT][n1UM+n1ModuleNo-1], gData.InfoNgTray[n1PosY-1][n1PosX-1]);
-			if (Check_NGTrayFull()) {
+			if (Check_NGTrayFull()) 
+			{
 				if (m_nNGStage1Case == 30) m_nNGStage1Case = 31;
 				if (m_nNGStage2Case == 30) m_nNGStage2Case = 31;
 			}
@@ -9153,8 +9224,18 @@ BOOL CSequenceMain::Run_UnloadPicker2()
 		}
 		break;
 	case 28:
-		if (g_objCommon.Get_UnloadPickerUp(n2No)) {
+		if (g_objCommon.Get_UnloadPickerUp(n2No)) 
+		{
 			m_tUnloadPicker2Loop.Takt_Save(19, 13); m_tUnloadPicker2Loop.Takt_Start(19, 14); 
+
+			if(gData.InfoUnloadPick[n2No-1][n2ModuleNo-1] == 7 
+				|| gData.InfoUnloadPick[n2No-1][n2ModuleNo-1] == 8 
+				|| gData.InfoUnloadPick[n2No-1][n2ModuleNo-1] == 9 
+				|| (gData.InfoUnloadPick[n2No-1][n2ModuleNo-1] == 5 && gLot.nSpecialNG[n2UP][n2UT][n2UM+n2ModuleNo-1] == 1))
+			{
+				gLot.nUnitNgCount[n2UP]++;
+			}            
+
 			gLot.nNgCount[n2UP]++;	gLot.nTrayPutCnt[n2UP][1]++;
 			if (Check_EmptyNGTray()) gLot.nOutTrayCnt[n2UP][1]++;
 

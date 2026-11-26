@@ -39,10 +39,13 @@ void OCAP_CountCode(bool bFAI, const TData& data, const TString* pCodes, int nIn
 	{
 		if (!OCAP_UseModule(bFAI, data.nJudge[j][k][0], data.nRosJudge[j][k], data.nSpecialNG[j][k])) continue;
 		bool bFound = false, bError = false;
-		for (int v=1; v<=5; v++) {
+		for (int v=1; v<=5; v++) 
+		{
 			if (!OCAP_IsVisionNG(bFAI, data.nJudge[j][k][v])) continue;
 			bool bCodeError = false;
-			if (OCAP_MatchRegisteredCode(data.sCode[j][k][v], pCodes, nIndex, sPrefix, bCodeError)) {
+			
+			if (OCAP_MatchRegisteredCode(data.sCode[j][k][v], pCodes, nIndex, sPrefix, bCodeError)) 
+			{
 				bFound = true;
 				if (bCodeError) bError = true;
 			}

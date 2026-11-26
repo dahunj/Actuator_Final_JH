@@ -449,7 +449,11 @@ void CDispatcher::Send_Command(CString sIp, CString sSend)
 	memcpy(chSend, (LPSTR)(LPCSTR)strSendSocket, nLength);
 
 	g_csDispatcher.Lock();		// Critical Section
+#ifndef AJIN_BOARD_USE
+	m_UdpSend.Write_Socket(sIp, 8021, (BYTE*)chSend, nLength);
+#else
 	m_UdpSend.Write_Socket(sIp, UDP_DISPATCHER_HPORT, (BYTE*)chSend, nLength);
+#endif
 	g_csDispatcher.Unlock();	// Critical Section
 }
 

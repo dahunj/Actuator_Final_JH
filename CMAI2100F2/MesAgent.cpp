@@ -564,17 +564,26 @@ void CMesAgent::Set_CmEnd(int nType, int nPortNo, int nTrayNo, int nCmNo, int nO
 	else
 	{
 		strResult = "OK";
-		strNgCode = "00";
+		strNgCode = gLot.sNGCode_I[nPortNo-1][nTrayNo-1][nCmNo-1][0];
 	}
+
+	
 
 	if(nRosInfo == 2)
 	{
 		strRosResult = "OK";
+		strNgCode = "00";
 	}	
 	else if(nRosInfo == 3 || nRosInfo == 4)
 	{
-		strRosResult = "NG";
-	}	
+		strResult = "MOK";
+		strRosResult = "NG";                    
+	}
+	else if(strNgCode !="") // No Use ROS Case 
+	{
+		strResult = "MOK";
+		strRosResult = "NG";        
+	}
 	else
 	{
 		strRosResult = "Empty";

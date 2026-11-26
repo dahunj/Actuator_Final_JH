@@ -78,7 +78,7 @@
 //****************************************************************************
 #define NEW_FINAL		//자화 Final #2호기
 //****************************************************************************
-//#define AJIN_BOARD_USE
+#define AJIN_BOARD_USE
 
 #ifdef NEW_FINAL
 	#define MAIN_VERSION	"Vf 2.7.1"
@@ -254,8 +254,11 @@ typedef struct {
 	int		nTrayOutCnt[6];
 	int		nOutTrayCnt[6][2];	//0:Good, 1:NG
 	int		nTrayPutCnt[6][3];	//0:Good, 1:NG, 2:Load
+	
 	int		nGoodCount[6];
 	int		nNgCount[6];
+	int		nUnitNgCount[6];
+	
 	int		nSkipCount[6];
 	int		nJudge_I[6][10][40][6];	//2:G, 3:NG,     5:BAR_NOREAD, 6:MES_NG, 7:FAI치수불량
 	int		nJudge_R[6][10][40];	//2:G, 3:ROS_NG, 4:ROS_Repair
