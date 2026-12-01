@@ -375,11 +375,11 @@ void OCAPCosmetic::Display_Grid_Cosmetic(int nDp, int nIx)
 	m_grdData_Cosmetic.Set_CellFont(nDp, 3, str, 10, FALSE);
 	m_grdData_Cosmetic.Set_CellText(nDp, 3, str);
 
-	str.Format(_T("%d"), gCap_Cosmetic.nGoodCount_Cosmetic[nIx] + gCap_Cosmetic.nROSNGCount_Cosmetic[nIx] + gCap_Cosmetic.nROSRfCount_Cosmetic[nIx]);
+	str.Format(_T("%d"), gCap_Cosmetic.nGoodCount_Cosmetic[nIx] );
 	m_grdData_Cosmetic.Set_CellFont(nDp, 4, str, 10, FALSE);
 	m_grdData_Cosmetic.Set_CellText(nDp, 4, str);
 
-	str.Format(_T("%d"), gCap_Cosmetic.nGoodCount_Cosmetic[nIx]);
+	str.Format(_T("%d"), gCap_Cosmetic.nTotCount_Cosmetic[nIx] -  gCap_Cosmetic.nROSNGCount_Cosmetic[nIx] - gCap_Cosmetic.nROSRfCount_Cosmetic[nIx]);
 	m_grdData_Cosmetic.Set_CellFont(nDp, 5, str, 10, FALSE);
 	m_grdData_Cosmetic.Set_CellText(nDp, 5, str);
 

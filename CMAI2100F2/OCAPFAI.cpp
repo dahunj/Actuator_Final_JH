@@ -375,11 +375,11 @@ void OCAPFAI::Display_Grid_FAI(int nDp, int nIx)
 	m_grdData_FAI.Set_CellFont(nDp, 3, str, 10, FALSE);
 	m_grdData_FAI.Set_CellText(nDp, 3, str);
 
-	str.Format(_T("%d"), gCap_FAI.nGoodCount_FAI[nIx] + gCap_FAI.nROSNGCount_FAI[nIx] + gCap_FAI.nROSRfCount_FAI[nIx]);
+	str.Format(_T("%d"), gCap_FAI.nGoodCount_FAI[nIx] );
 	m_grdData_FAI.Set_CellFont(nDp, 4, str, 10, FALSE);
 	m_grdData_FAI.Set_CellText(nDp, 4, str);
 
-	str.Format(_T("%d"), gCap_FAI.nGoodCount_FAI[nIx]);
+	str.Format(_T("%d"), gCap_FAI.nTotCount_FAI[nIx] - gCap_FAI.nROSNGCount_FAI[nIx] - gCap_FAI.nROSRfCount_FAI[nIx]);
 	m_grdData_FAI.Set_CellFont(nDp, 5, str, 10, FALSE);
 	m_grdData_FAI.Set_CellText(nDp, 5, str);
 
