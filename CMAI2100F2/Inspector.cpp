@@ -424,7 +424,8 @@ void CInspector::Get_InspectComplete(int nInspector, CString sType, CString sLot
 			return;
 		}
 		//MC - ROS Skip
-		if (nNGMC > 0 || nNGGF > 0) {
+		if (nNGMC > 0 || nNGGF > 0) 
+		{
 			gLot.nSpecialNG[nPortNo-1][nTrayNo-1][nCMNo-1] = 1;
 			gLot.nJudge_I[nPortNo-1][nTrayNo-1][nCMNo-1][0]  = 5;	//MC
 			gLot.sNGCode_I[nPortNo-1][nTrayNo-1][nCMNo-1][0] = "MC";
