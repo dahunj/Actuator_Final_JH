@@ -566,8 +566,7 @@ void CMesAgent::Set_CmEnd(int nType, int nPortNo, int nTrayNo, int nCmNo, int nO
 		strResult = "OK";
 		strNgCode = gLot.sNGCode_I[nPortNo-1][nTrayNo-1][nCmNo-1][0];
 	}
-
-	
+		
 
 	if(nRosInfo == 2)
 	{
@@ -692,15 +691,18 @@ void CMesAgent::Set_UnitProcessingTimeReport(CString sLotID, CString sProcessID,
 
 void CMesAgent::Send_Command(CString sSend)
 {
-	EQUIP_DATA *pEquipData = g_objDataManager.Get_pEquipData();
-	if (!pEquipData->bUseMES) return;
-
 	CString strSendSocket, strLog;
+	EQUIP_DATA *pEquipData = g_objDataManager.Get_pEquipData();
 
+
+#ifdef AJIN_BOARD_USE
+	if (!pEquipData->bUseMES) return;
 	if (!m_bConnected) return;
-	if (sSend.Left(7) != "CONTROL" && sSend.Left(9) != "LOT,ABORT") {
+
+	if (sSend.Left(11) != "OPER,UPDATE" && sSend.Left(7) != "CONTROL" && sSend.Left(9) != "LOT,ABORT") {
 		if (!m_bHostOnline) return;
-	}
+	}    
+#endif
 
 	strSendSocket.Format("@%s\n", sSend);
 

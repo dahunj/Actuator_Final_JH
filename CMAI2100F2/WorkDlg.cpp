@@ -318,9 +318,12 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 					}	
 					else if(gDown.bDownHappen)
 					{
-						CTime CurTime = CTime::GetCurrentTime(); 					
+						CTime CurTime = CTime::GetCurrentTime();                     
 						gDown.sDownEndTime.Format("%04d%02d%02d%02d%02d%02d", CurTime.GetYear(), CurTime.GetMonth(), CurTime.GetDay(), CurTime.GetHour(), CurTime.GetMinute(), CurTime.GetSecond());
 						g_objMesAgent.Set_DownActionReport("", "", gDown.sDownStartTime, gDown.sDownEndTime, gDown.nErrorNo , atoi(gAlm.sAlmCatMajor), gDown.strErrMsg);
+						g_objMesAgent.Set_ErrorUpdate(0, gDown.strErrNo, gAlm.sAlmCatMajor);
+						gDown.bDownHappen = FALSE;
+						gDown.bDownClear = TRUE;   
 					}
 				}
 				
