@@ -295,7 +295,6 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 					if (nTerm > pEquipData->nDownActionTime * 1000 && !g_dlgDownReport.IsWindowVisible() 
 						&& gDown.bDownHappen && !gDown.bDownClear)
 					{
-
 						g_dlgDownReport.m_bStart = TRUE;
 
 						gDown.dwDownStartTick = GetTickCount();
@@ -326,8 +325,7 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 						gDown.bDownClear = TRUE;   
 					}
 				}
-				
-				
+								
 				m_bAutoRunning = TRUE;
 				g_objCommon.Locking_MainDoor(TRUE, TRUE);
 				pMainDlg->Enable_ModeButton(FALSE);
@@ -346,7 +344,7 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 				if(gLot.dwStopStart != 0)
 				{	
 					gLot.dwStopEnd = GetTickCount() - gLot.dwStopStart;
-					for(int i = 0; i < 30; i++) 
+					for(int i = 0; i < 6; i++) 
 					{
 						gLot.dwStopTime[i] += gLot.dwStopEnd;			
 					}
