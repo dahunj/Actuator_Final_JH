@@ -21,13 +21,7 @@ const CString CRLF = "\r\n";
 
 CHost::CHost()
 {
-	m_bConnected = FALSE;
-	m_bHostOnline = FALSE;
-	m_nPeerPort = 0;
-	m_dwConnectedAt = 0;
-	m_strStFn = "";
-	m_strRcmd = "";
-
+	Reset_LinkState();
 	m_dwLastTime = GetTickCount();
 }
 
@@ -43,24 +37,34 @@ END_MESSAGE_MAP()
 
 // CHost 메시지 처리기입니다.
 
-void CHost::Initialize()
+void CHost::Reset_LinkState()
 {
 	m_bConnected = FALSE;
 	m_bHostOnline = FALSE;
-	m_nClientIdx = 0;
+	m_bReceiveTimedOut = FALSE;
+	m_nClientIdx = -1;
 	m_strPeerIP.Empty();
 	m_nPeerPort = 0;
+	m_dwConnectedAt = 0;
+	m_strRecvCmd.Empty();
+	m_nRecvCmdCount = 0;
+	m_strStFn.Empty();
+	m_strRcmd.Empty();
+}
+
+BOOL CHost::Initialize()
+{
+	Reset_LinkState();
+	m_nSendCmdCount = 0;
+	gMes.nAHostCount = 0;
+
 	BOOL bListening = m_Server.Listen_Socket(gData.nHostPort, this);
 	CString strLog;
 	strLog.Format("[HostLink] Listen result=%s, localPort=%d",
 		bListening ? "ok" : "failed", gData.nHostPort);
 	g_objLogFile.Save_HostLog(strLog);
-	m_nSendCmdCount = 0;
-	gMes.nAHostCount = 0;
-
-
-	strLog.Format("Server Listen.");
 	g_objLogFile.Save_AgentLog(strLog);
+	return bListening;
 }
 
 void CHost::Terminate(LPCTSTR pszReason)
@@ -70,8 +74,7 @@ void CHost::Terminate(LPCTSTR pszReason)
 		pszReason, m_bConnected, (LPCSTR)m_strPeerIP, m_nPeerPort, m_nClientIdx);
 	g_objLogFile.Save_HostLog(strLog);
 
-	m_bConnected = FALSE;
-	m_bHostOnline = FALSE;
+	Reset_LinkState();
 	m_Server.Close_Socket();
 	if (g_objHandler.Is_Connected()) g_objHandler.Set_ControlState(2);	// 1:Online, 2:Offline
 
@@ -101,6 +104,7 @@ LRESULT CHost::OnServerAccept(WPARAM wClientIdx, LPARAM lServerPort)
 		m_bConnected, m_nClientIdx, (LPCSTR)m_strPeerIP, m_nPeerPort);
 	g_objLogFile.Save_HostLog(strLog);
 
+	Reset_LinkState();
 	m_nClientIdx = nClient;
 	m_strPeerIP = strIP;
 	m_nPeerPort = nPort;
@@ -132,8 +136,14 @@ LRESULT CHost::OnServerRemove(WPARAM wClientIdx, LPARAM lServerPort)
 		m_strRecvCmd.GetLength());
 	g_objLogFile.Save_HostLog(strDiagnostic);
 
-	m_bConnected = FALSE;
-	m_bHostOnline = FALSE;
+	if (!m_bConnected) return 0;
+	int nRemovedClient = (int)wClientIdx;
+	if (nRemovedClient != m_nClientIdx) {
+		// The socket library removes the list entry before sending this notification.
+		if (nRemovedClient >= 0 && nRemovedClient < m_nClientIdx) --m_nClientIdx;
+		return 0;
+	}
+	Reset_LinkState();
 
 	CString strLog = "Host Disconnected.";
 	g_objLogFile.Save_HostLog(strLog);
@@ -149,40 +159,62 @@ LRESULT CHost::OnServerRemove(WPARAM wClientIdx, LPARAM lServerPort)
 LRESULT CHost::OnServerReceive(WPARAM wClientIdx, LPARAM lServerPort)
 {
 	int nClient = (int)wClientIdx;
-	int nServerPort = (int)lServerPort;
+	BYTE byRecv[1025] = { 0 };
+	int nLen = m_Server.Read_Socket(nClient, byRecv);
+	if (!m_bConnected || nClient != m_nClientIdx) return 0;
+	if (nLen <= 0 || nLen >= static_cast<int>(sizeof(byRecv))) return 0;
 
-	CString strIP = "";
+	CString strIP;
 	UINT nPort = 0;
 	if (!m_Server.Get_ClientInfo(nClient, strIP, nPort)) return 0;
+	if (strIP != m_strPeerIP || nPort != m_nPeerPort) return 0;
 
-	BYTE byRecv[1025] = { 0 };	// Buffer 1024 -> Last 0x00
-	int nLen = m_Server.Read_Socket(nClient, byRecv);
-
-	// Unicode Multibyte 공통 사용 /////////////////////////////////////////////
-	char *pRecv = (char*)byRecv;
-	CString strRecvSocket = CString(pRecv);
-	m_strRecvCmd += strRecvSocket;
+	m_strRecvCmd += CString(reinterpret_cast<LPCSTR>(byRecv), nLen);
 
 	CMesAgentDlg *pMainDlg = (CMesAgentDlg*)AfxGetMainWnd();
 	CString strLog, strMsg;
+	const int nHeaderLength = 13;
+	const int nMaxFrameLength = 1024 * 1024; // Body including protocol header.
 
 	while (!m_strRecvCmd.IsEmpty()) {
 		int nStart = m_strRecvCmd.Find(STX);
-		int nEnd = m_strRecvCmd.Find(ETX);
+		if (nStart < 0) {
+			m_strRecvCmd.Empty();
+			break;
+		}
+		if (nStart > 0) m_strRecvCmd.Delete(0, nStart);
 
-		if (nEnd < 0) break;	// 버퍼에 들어오는 중...
-
-		if (nStart < 0 || nStart > nEnd) {
-			strLog.Format("[OnServerReceive] <<Error>> - Start(%d), End(%d).\n%s", nStart, nEnd, m_strRecvCmd);
-			g_objLogFile.Save_HostLog(strLog);
-			m_strRecvCmd.Delete(0, nEnd + 1);	// 쓰레기값이 채워져 있어서...
+		int nEnd = m_strRecvCmd.Find(ETX, 1);
+		int nNextStart = m_strRecvCmd.Find(STX, 1);
+		if (nNextStart >= 0 && (nEnd < 0 || nNextStart < nEnd)) {
+			m_strRecvCmd.Delete(0, nNextStart);
 			continue;
 		}
 
-		m_dwLastTime = GetTickCount();	// 시간 갱신
+		if (nEnd < 0) {
+			if (m_strRecvCmd.GetLength() > nMaxFrameLength + 1) {
+				g_objLogFile.Save_HostLog("[HostLink] Discarding oversized incomplete frame.");
+				m_strRecvCmd.Empty();
+			}
+			break;
+		}
 
-		CString strRecv = m_strRecvCmd.Mid(nStart + 1, nEnd - nStart - 1);
+		int nFrameLength = nEnd - 1;
+		if (nFrameLength < nHeaderLength || nFrameLength > nMaxFrameLength) {
+			g_objLogFile.Save_HostLog("[HostLink] Discarding frame with invalid length.");
+			m_strRecvCmd.Delete(0, nEnd + 1);
+			continue;
+		}
+
+		CString strRecv = m_strRecvCmd.Mid(1, nFrameLength);
 		m_strRecvCmd.Delete(0, nEnd + 1);
+		char type = strRecv.GetAt(nHeaderLength - 1);
+		bool validHeader = strRecv.Left(nHeaderLength - 1).SpanIncluding("0123456789").GetLength() == nHeaderLength - 1;
+		if (!validHeader || (type != '0' && type != '1') ||
+			(type == '0' && nFrameLength != nHeaderLength)) {
+			g_objLogFile.Save_HostLog("[HostLink] Discarding frame with invalid header.");
+			continue;
+		}
 
 		// Host Log /////////////////////////////////////////////////////////////////
 		strLog.Format("[<-] %s", strRecv);
@@ -190,14 +222,18 @@ LRESULT CHost::OnServerReceive(WPARAM wClientIdx, LPARAM lServerPort)
 
 		m_nRecvCmdCount = atoi(strRecv.Mid(8, 4));	// 4Byte
 
-		if (strRecv.GetAt(12) == '0') {		// Heart Beat
+		if (type == '0') {		// Heart Beat
+			m_dwLastTime = GetTickCount();
 			strMsg.Format("%s : [HeartBeat]", strLog.Left(18));
 			pMainDlg->Set_HostMsg(strMsg);
-			Reply_HeartBeat();
+			if (Reply_HeartBeat() && m_bReceiveTimedOut && g_objHandler.Is_Connected()) {
+				Set_S6F11_ControlState(1);
+			}
 
 		} else {
-			CString strXml = strRecv.Right(strRecv.GetLength() - 13);
-			if (!Extract_Xml(strXml)) return 0;
+			CString strXml = strRecv.Mid(nHeaderLength);
+			if (!Extract_Xml(strXml)) continue;
+			m_dwLastTime = GetTickCount();
 
 			strMsg.Format("%s : %s,%s", strLog.Left(18), m_strStFn, m_strRcmd); 
 			pMainDlg->Set_HostMsg(strMsg);
@@ -972,6 +1008,7 @@ void CHost::Set_S6F11_ControlState(int nState)
 
 	if (nState == 1) g_objHandler.Set_ControlState(1);	// 1:Online, 2:Offline
 	m_bHostOnline = (nState == 1 ? TRUE : FALSE);
+	m_bReceiveTimedOut = FALSE;
 }
 // 
 // void CHost::Set_S6F11_EquipState(int nState, int nErrNo)
@@ -2246,17 +2283,21 @@ void CHost::Set_S9F13()	// Conversation Timeout
 */
 ///////////////////////////////////////////////////////////////////////////////
 
-void CHost::Log_ReceiveTimeout(DWORD dwElapsed)
+void CHost::Handle_ReceiveTimeout(DWORD dwElapsed)
 {
 	CString strLog;
 	strLog.Format("[HostLink] Receive timeout: lastFrameAgoMs=%lu, client=%d, peer=%s:%u, bufferedChars=%d; setting control state Offline",
 		dwElapsed, m_nClientIdx, (LPCSTR)m_strPeerIP, m_nPeerPort, m_strRecvCmd.GetLength());
 	g_objLogFile.Save_HostLog(strLog);
+
+	Set_S6F11_ControlState(2);
+	m_bReceiveTimedOut = TRUE;
+	if (g_objHandler.Is_Connected()) g_objHandler.Set_ControlState(2);
 }
 
 BOOL CHost::Write_HostSocket(BYTE* pData, int nLength, LPCTSTR pszMessage, int nSequence)
 {
-	if (m_Server.Write_Socket(m_nClientIdx, pData, nLength)) return TRUE;
+	if (m_bConnected && nLength > 0 && m_Server.Write_Socket(m_nClientIdx, pData, nLength)) return TRUE;
 
 	CString strLog;
 	strLog.Format("[HostLink] Write failed: message=%s, sequence=%d, attemptedBytes=%d, client=%d, peer=%s:%u, connected=%d, online=%d",
@@ -2266,26 +2307,15 @@ BOOL CHost::Write_HostSocket(BYTE* pData, int nLength, LPCTSTR pszMessage, int n
 	return FALSE;
 }
 
-void CHost::Reply_HeartBeat()
+BOOL CHost::Reply_HeartBeat()
 {
-	CString strLog, strMsg, strSendSocket;
-
+	CString strSendSocket;
 	strSendSocket.Format("%c%08d%04d0%c", STX, 0, m_nRecvCmdCount, ETX);
 
-	char chSend[16] = { 0 };	// 마지막 0x00
+	BYTE buffer[16];
 	int nLength = strSendSocket.GetLength();
-	memcpy(chSend, (LPSTR)(LPCSTR)strSendSocket, nLength);
-
-	Write_HostSocket((BYTE*)chSend, nLength, "HeartbeatReply", m_nRecvCmdCount);
-/*
-	// Host Log //////////////////////////////////////////////////////////////////
-	strLog.Format("[->] %08d%04d0", 0, m_nRecvCmdCount);
-	g_objLogFile.Save_HostLog(strLog);
-
-	strMsg.Format("%s : [HeartBeat]", strLog);
-	CMesAgentDlg *pMainDlg = (CMesAgentDlg*)AfxGetMainWnd();
-	pMainDlg->Set_HostMsg(strMsg);
-*/
+	memcpy(buffer, (LPCSTR)strSendSocket, nLength);
+	return Write_HostSocket(buffer, nLength, "HeartbeatReply", m_nRecvCmdCount);
 }
 
 void CHost::Send_Command(CString sSend, BOOL bReply, CString sStFn, CString sRcmd)
@@ -2303,9 +2333,8 @@ void CHost::Send_Command(CString sSend, BOOL bReply, CString sStFn, CString sRcm
 	int nLength = strSendSocket.GetLength();
 
 	if (nLength > 2000) {
-		int nSendCount = strSendSocket.GetLength() / 2000 + 1;
-		for (int i = 0; i < nSendCount; i++) {
-			strTemp = strSendSocket.Mid(i * 2000, 2000);
+		for (int offset = 0; offset < nLength; offset += 2000) {
+			strTemp = strSendSocket.Mid(offset, 2000);
 			memset(chSend, 0x00, sizeof(char) * 2000);
 			memcpy(chSend, strTemp, strTemp.GetLength());
 			int nLenTemp = strTemp.GetLength();

@@ -44,6 +44,7 @@ protected:
 
 private:
 	void Check_DeleteLog();
+	void Start_HostListener();
 
 public:
 	void Set_HandlerConnect(BOOL bConnected);

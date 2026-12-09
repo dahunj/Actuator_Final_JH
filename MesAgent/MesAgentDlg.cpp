@@ -146,11 +146,8 @@ void CMesAgentDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 	GetDlgItem(IDC_BTN_HANDLER_LISTEN)->EnableWindow(FALSE);
 	GetDlgItem(IDC_BTN_HANDLER_CLOSE)->EnableWindow(TRUE);
 
-	SetDlgItemInt(IDC_STC_HOST_PORT, gData.nHostPort);
 	((CButton*)GetDlgItem(IDC_CHK_HOST_LOG))->SetCheck(gData.bHostLog);
 	m_ledHostState.Off();
-	GetDlgItem(IDC_BTN_HOST_LISTEN)->EnableWindow(FALSE);
-	GetDlgItem(IDC_BTN_HOST_CLOSE)->EnableWindow(TRUE);
 	SetDlgItemText(IDC_STC_HOST_IP, "0.0.0.0");
 
 	CString sLog;
@@ -158,7 +155,7 @@ void CMesAgentDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 	g_objLogFile.Save_AgentLog(sLog);
 
 	g_objHandler.Initialize();
-	g_objHost.Initialize();
+	Start_HostListener();
 	gData.sOperId = "00000";
 	gData.nPreEquipState = gData.nCurEquipState = 0; 
 	gData.nPreUnitState = gData.nCurUnitState = 0; 
@@ -174,9 +171,7 @@ void CMesAgentDlg::OnTimer(UINT_PTR nIDEvent)
 
 	DWORD dwTerm = GetTickCount() - g_objHost.Get_LastTime();
 	if (g_objHost.Is_Connected() && g_objHost.Is_HostOnline() && dwTerm > 70000) {
-		g_objHost.Log_ReceiveTimeout(dwTerm);
-		g_objHost.Set_S6F11_ControlState(2);	// 1:Online, 2:Offline
-		g_objHandler.Set_ControlState(2);		// 1:Online, 2:Offline
+		g_objHost.Handle_ReceiveTimeout(dwTerm);
 	}
 
 	SetTimer(0, 1000, NULL);
@@ -213,11 +208,17 @@ void CMesAgentDlg::OnBnClickedBtnHandlerListen()
 
 void CMesAgentDlg::OnBnClickedBtnHostListen()
 {
-	GetDlgItem(IDC_BTN_HOST_LISTEN)->EnableWindow(FALSE);
-	GetDlgItem(IDC_BTN_HOST_CLOSE)->EnableWindow(TRUE);
-
 	g_objCommon.Read_Config();
-	g_objHost.Initialize();
+	Start_HostListener();
+}
+
+void CMesAgentDlg::Start_HostListener()
+{
+	SetDlgItemInt(IDC_STC_HOST_PORT, gData.nHostPort);
+	BOOL bListening = g_objHost.Initialize();
+	GetDlgItem(IDC_BTN_HOST_LISTEN)->EnableWindow(!bListening);
+	GetDlgItem(IDC_BTN_HOST_CLOSE)->EnableWindow(bListening);
+	if (!bListening) Set_HostMsg("Host listen failed.");
 }
 
 void CMesAgentDlg::OnBnClickedBtnHandlerClose()

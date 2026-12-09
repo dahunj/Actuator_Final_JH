@@ -36,6 +36,7 @@ private:
 	DWORD m_dwConnectedAt;
 	BOOL	m_bConnected;
 	BOOL	m_bHostOnline;
+	BOOL m_bReceiveTimedOut;
 
 	CXml	m_xml;
 
@@ -57,6 +58,7 @@ private:
 	map<CString, CString> m_mssDownActionData;
 
 private:
+	void Reset_LinkState();
 	BOOL Extract_Xml(CString sXmlData);
 	BOOL Write_HostSocket(BYTE* pData, int nLength, LPCTSTR pszMessage, int nSequence);
 
@@ -86,17 +88,17 @@ private:
 	void Get_S2F49_CarrierConfirm();
 	void Get_S2F49_CmResult();	// Enhanced Remote Command
 */	
-	void Reply_HeartBeat();	// Heart Beat
+	BOOL Reply_HeartBeat();	// Heart Beat
 	void Send_Command(CString sSend, BOOL bReply, CString sStFn, CString sRcmd="");	// XML
 
 public:
-	void Initialize();
+	BOOL Initialize();
 	void Terminate(LPCTSTR pszReason);
 
 	BOOL Is_Connected() { return m_bConnected; }
 	BOOL Is_HostOnline() { return m_bHostOnline; }
 	DWORD Get_LastTime() { return m_dwLastTime; }
-	void Log_ReceiveTimeout(DWORD dwElapsed);
+	void Handle_ReceiveTimeout(DWORD dwElapsed);
 
 	void Set_S1F1();	// Are You There Request
 	void Set_S1F4();	// S1F3 에 대한 응답 (현재 Recipe ID 회신)
