@@ -209,6 +209,9 @@ public:
 	void Set_ROSTime(int nPNo, int nPortNo, int nTrayNo);
 	void Beep_Post(int nTime);
 	BOOL Get_TrayPosition(int nPNo, int nJobNo, int nPosX, int nPosY, double &dToPosX, double &dToPosY); //nJobNo(1~4)
+
+
+	
 };
 
 extern CSequenceMain g_objSequenceMain;
