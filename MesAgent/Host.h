@@ -31,6 +31,9 @@ private:
 	CServerSocketCS m_Server;
 	
 	int		m_nClientIdx;
+	CString m_strPeerIP;
+	UINT m_nPeerPort;
+	DWORD m_dwConnectedAt;
 	BOOL	m_bConnected;
 	BOOL	m_bHostOnline;
 
@@ -55,6 +58,7 @@ private:
 
 private:
 	BOOL Extract_Xml(CString sXmlData);
+	BOOL Write_HostSocket(BYTE* pData, int nLength, LPCTSTR pszMessage, int nSequence);
 
 	void Get_S1F2();	// Are You There Data ==> S1F1 응답
 	void Get_S1F3();	// 현재 Recipe ID 조회 요청
@@ -87,11 +91,12 @@ private:
 
 public:
 	void Initialize();
-	void Terminate();
+	void Terminate(LPCTSTR pszReason);
 
 	BOOL Is_Connected() { return m_bConnected; }
 	BOOL Is_HostOnline() { return m_bHostOnline; }
 	DWORD Get_LastTime() { return m_dwLastTime; }
+	void Log_ReceiveTimeout(DWORD dwElapsed);
 
 	void Set_S1F1();	// Are You There Request
 	void Set_S1F4();	// S1F3 에 대한 응답 (현재 Recipe ID 회신)

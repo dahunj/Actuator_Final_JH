@@ -123,7 +123,7 @@ void CMesAgentDlg::OnDestroy()
 {
 	CDialogEx::OnDestroy();
 
-	g_objHost.Terminate();
+	g_objHost.Terminate("Application shutdown");
 	g_objHandler.Terminate();
 	g_objLogFile.Save_AgentLog("Program End ...............");
 
@@ -174,6 +174,7 @@ void CMesAgentDlg::OnTimer(UINT_PTR nIDEvent)
 
 	DWORD dwTerm = GetTickCount() - g_objHost.Get_LastTime();
 	if (g_objHost.Is_Connected() && g_objHost.Is_HostOnline() && dwTerm > 70000) {
+		g_objHost.Log_ReceiveTimeout(dwTerm);
 		g_objHost.Set_S6F11_ControlState(2);	// 1:Online, 2:Offline
 		g_objHandler.Set_ControlState(2);		// 1:Online, 2:Offline
 	}
@@ -234,7 +235,7 @@ void CMesAgentDlg::OnBnClickedBtnHostClose()
 	GetDlgItem(IDC_BTN_HOST_CLOSE)->EnableWindow(FALSE);
 
 	m_ledHostState.Off();
-	g_objHost.Terminate();
+	g_objHost.Terminate("Host Close button");
 }
 
 void CMesAgentDlg::OnDblclkLstHandlerMsg()

@@ -23,6 +23,8 @@ CHost::CHost()
 {
 	m_bConnected = FALSE;
 	m_bHostOnline = FALSE;
+	m_nPeerPort = 0;
+	m_dwConnectedAt = 0;
 	m_strStFn = "";
 	m_strRcmd = "";
 
@@ -46,24 +48,33 @@ void CHost::Initialize()
 	m_bConnected = FALSE;
 	m_bHostOnline = FALSE;
 	m_nClientIdx = 0;
-	m_Server.Listen_Socket(gData.nHostPort, this);
+	m_strPeerIP.Empty();
+	m_nPeerPort = 0;
+	BOOL bListening = m_Server.Listen_Socket(gData.nHostPort, this);
+	CString strLog;
+	strLog.Format("[HostLink] Listen result=%s, localPort=%d",
+		bListening ? "ok" : "failed", gData.nHostPort);
+	g_objLogFile.Save_HostLog(strLog);
 	m_nSendCmdCount = 0;
 	gMes.nAHostCount = 0;
 
 
-	CString strLog;
 	strLog.Format("Server Listen.");
 	g_objLogFile.Save_AgentLog(strLog);
 }
 
-void CHost::Terminate()
+void CHost::Terminate(LPCTSTR pszReason)
 {
+	CString strLog;
+	strLog.Format("[HostLink] Local close requested: reason=%s, connected=%d, peer=%s:%u, client=%d",
+		pszReason, m_bConnected, (LPCSTR)m_strPeerIP, m_nPeerPort, m_nClientIdx);
+	g_objLogFile.Save_HostLog(strLog);
+
 	m_bConnected = FALSE;
 	m_bHostOnline = FALSE;
 	m_Server.Close_Socket();
 	if (g_objHandler.Is_Connected()) g_objHandler.Set_ControlState(2);	// 1:Online, 2:Offline
 
-	CString strLog;
 	strLog.Format("Server Terminated.");
 	g_objLogFile.Save_AgentLog(strLog);
 
@@ -78,8 +89,21 @@ LRESULT CHost::OnServerAccept(WPARAM wClientIdx, LPARAM lServerPort)
 
 	CString strIP = "", strLog;
 	UINT nPort = 0;
-	if (!m_Server.Get_ClientInfo(nClient, strIP, nPort)) return 0;
+	if (!m_Server.Get_ClientInfo(nClient, strIP, nPort)) {
+		strLog.Format("[HostLink] Accept notification without client info: client=%d, localPort=%d",
+			nClient, nServerPort);
+		g_objLogFile.Save_HostLog(strLog);
+		return 0;
+	}
+
+	strLog.Format("[HostLink] Accept: client=%d, localPort=%d, peer=%s:%u, clients=%d, previousConnected=%d, previousClient=%d, previousPeer=%s:%u",
+		nClient, nServerPort, (LPCSTR)strIP, nPort, m_Server.Get_ClientCount(),
+		m_bConnected, m_nClientIdx, (LPCSTR)m_strPeerIP, m_nPeerPort);
+	g_objLogFile.Save_HostLog(strLog);
+
 	m_nClientIdx = nClient;
+	m_strPeerIP = strIP;
+	m_nPeerPort = nPort;
 
 	strLog.Format("Host Connected. IP(%s), Port, %d", strIP, nPort);
 	g_objLogFile.Save_HostLog(strLog);
@@ -87,7 +111,7 @@ LRESULT CHost::OnServerAccept(WPARAM wClientIdx, LPARAM lServerPort)
 	CMesAgentDlg *pMainDlg = (CMesAgentDlg*)AfxGetMainWnd();
 	pMainDlg->Set_HostConnect(TRUE, strIP, nPort);
 
-	m_dwLastTime = GetTickCount();
+	m_dwConnectedAt = m_dwLastTime = GetTickCount();
 	m_bConnected = TRUE;
 
 	if (g_objHandler.Is_Connected()) Set_S6F11_ControlState(1);	//1:Online, 2:Offline
@@ -99,6 +123,15 @@ LRESULT CHost::OnServerAccept(WPARAM wClientIdx, LPARAM lServerPort)
 
 LRESULT CHost::OnServerRemove(WPARAM wClientIdx, LPARAM lServerPort)
 {
+	DWORD dwNow = GetTickCount();
+	CString strDiagnostic;
+	strDiagnostic.Format("[HostLink] Remove notification: removedClient=%d, localPort=%d, trackedClient=%d, trackedPeer=%s:%u, connected=%d, online=%d, sessionMs=%lu, lastFrameAgoMs=%lu, clients=%d, bufferedChars=%d, closeError=unavailable",
+		(int)wClientIdx, (int)lServerPort, m_nClientIdx, (LPCSTR)m_strPeerIP, m_nPeerPort,
+		m_bConnected, m_bHostOnline, m_bConnected ? dwNow - m_dwConnectedAt : 0UL,
+		m_bConnected ? dwNow - m_dwLastTime : 0UL, m_Server.Get_ClientCount(),
+		m_strRecvCmd.GetLength());
+	g_objLogFile.Save_HostLog(strDiagnostic);
+
 	m_bConnected = FALSE;
 	m_bHostOnline = FALSE;
 
@@ -2213,6 +2246,26 @@ void CHost::Set_S9F13()	// Conversation Timeout
 */
 ///////////////////////////////////////////////////////////////////////////////
 
+void CHost::Log_ReceiveTimeout(DWORD dwElapsed)
+{
+	CString strLog;
+	strLog.Format("[HostLink] Receive timeout: lastFrameAgoMs=%lu, client=%d, peer=%s:%u, bufferedChars=%d; setting control state Offline",
+		dwElapsed, m_nClientIdx, (LPCSTR)m_strPeerIP, m_nPeerPort, m_strRecvCmd.GetLength());
+	g_objLogFile.Save_HostLog(strLog);
+}
+
+BOOL CHost::Write_HostSocket(BYTE* pData, int nLength, LPCTSTR pszMessage, int nSequence)
+{
+	if (m_Server.Write_Socket(m_nClientIdx, pData, nLength)) return TRUE;
+
+	CString strLog;
+	strLog.Format("[HostLink] Write failed: message=%s, sequence=%d, attemptedBytes=%d, client=%d, peer=%s:%u, connected=%d, online=%d",
+		pszMessage, nSequence, nLength, m_nClientIdx, (LPCSTR)m_strPeerIP, m_nPeerPort,
+		m_bConnected, m_bHostOnline);
+	g_objLogFile.Save_HostLog(strLog);
+	return FALSE;
+}
+
 void CHost::Reply_HeartBeat()
 {
 	CString strLog, strMsg, strSendSocket;
@@ -2223,7 +2276,7 @@ void CHost::Reply_HeartBeat()
 	int nLength = strSendSocket.GetLength();
 	memcpy(chSend, (LPSTR)(LPCSTR)strSendSocket, nLength);
 
-	if (!m_Server.Write_Socket(m_nClientIdx, (BYTE*)chSend, nLength)) return;
+	Write_HostSocket((BYTE*)chSend, nLength, "HeartbeatReply", m_nRecvCmdCount);
 /*
 	// Host Log //////////////////////////////////////////////////////////////////
 	strLog.Format("[->] %08d%04d0", 0, m_nRecvCmdCount);
@@ -2256,12 +2309,12 @@ void CHost::Send_Command(CString sSend, BOOL bReply, CString sStFn, CString sRcm
 			memset(chSend, 0x00, sizeof(char) * 2000);
 			memcpy(chSend, strTemp, strTemp.GetLength());
 			int nLenTemp = strTemp.GetLength();
-			if (!m_Server.Write_Socket(m_nClientIdx, (BYTE*)chSend, nLenTemp)) return;
+			if (!Write_HostSocket((BYTE*)chSend, nLenTemp, sStFn, nCount)) return;
 		}
 
 	} else {
 		memcpy(chSend, (LPSTR)(LPCSTR)strSendSocket, nLength);
-		if (!m_Server.Write_Socket(m_nClientIdx, (BYTE*)chSend, nLength)) return;
+		if (!Write_HostSocket((BYTE*)chSend, nLength, sStFn, nCount)) return;
 	}
 
 	// Host Log //////////////////////////////////////////////////////////////////
