@@ -138,7 +138,8 @@ LRESULT CHost::OnServerRemove(WPARAM wClientIdx, LPARAM lServerPort)
 
 	if (!m_bConnected) return 0;
 	int nRemovedClient = (int)wClientIdx;
-	if (nRemovedClient != m_nClientIdx) {
+	if (nRemovedClient != m_nClientIdx) 
+	{
 		// The socket library removes the list entry before sending this notification.
 		if (nRemovedClient >= 0 && nRemovedClient < m_nClientIdx) --m_nClientIdx;
 		return 0;
