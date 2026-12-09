@@ -1602,7 +1602,8 @@ BOOL CSequenceMain::Set_LotStart(CString sLotID, int nPortNo)
 	gLot.nRunPortNo = nPortNo;
 	gLot.bOcapFinalized[nNo] = FALSE;
 
-	gLot.nUnitNgCount[nNo] = 0;
+	gLot.nFAISpecialNgCnt[nNo] = 0;
+	gLot.nCosmeticNgCnt[nNo] = 0;
 
 	g_objDispatcher.Set_LotStart(nPortNo);
 	gData.sLotID_Start = gLot.sLotID[nNo];
@@ -1703,7 +1704,7 @@ void CSequenceMain::Set_LotEnd(CString sLotID, int nPortNo)
 	g_objLogFile.Save_OperatingRatio(sLog);
 
 	g_objMesAgent.Set_LotEnd(nNo, gLot.sLotID[nNo], gMes.sHostRecipe[nNo], gMes.nHostCmCount[nNo], gLot.nGoodCount[nNo], gLot.nNgCount[nNo]+gLot.nSkipCount[nNo]);
-	g_objMesAgent.Set_UnitMaterialCount(gMes.nHostCmCount[nNo], nPortNo, gMes.nHostCmCount[nNo], gLot.nGoodCount[nNo], gLot.nUnitNgCount[nNo]);
+	g_objMesAgent.Set_UnitMaterialCount(gMes.nHostCmCount[nNo], nPortNo, gMes.nHostCmCount[nNo], gLot.nGoodCount[nNo]+gLot.nCosmeticNgCnt[nNo] , gLot.nFAISpecialNgCnt[nNo]);
 	g_objInspector.Set_LotEnd(INSPECTOR_ALL, gLot.sLotID[nNo], nPortNo);
 	g_objDispatcher.Set_LotEnd(nPortNo);
 
@@ -8725,7 +8726,7 @@ BOOL CSequenceMain::Run_UnloadPicker1()
 				|| gData.InfoUnloadPick[n1No-1][n1ModuleNo-1] == 9 
 				|| (gData.InfoUnloadPick[n1No-1][n1ModuleNo-1] == 5 && gLot.nSpecialNG[n1UP][n1UT][n1UM+n1ModuleNo-1] == 1))
 			{
-				gLot.nUnitNgCount[n1UP]++;
+				gLot.nFAISpecialNgCnt[n1UP]++;
 			}            
 
 			gLot.nNgCount[n1UP]++;	gLot.nTrayPutCnt[n1UP][1]++;
@@ -9233,7 +9234,7 @@ BOOL CSequenceMain::Run_UnloadPicker2()
 				|| gData.InfoUnloadPick[n2No-1][n2ModuleNo-1] == 9 
 				|| (gData.InfoUnloadPick[n2No-1][n2ModuleNo-1] == 5 && gLot.nSpecialNG[n2UP][n2UT][n2UM+n2ModuleNo-1] == 1))
 			{
-				gLot.nUnitNgCount[n2UP]++;
+				gLot.nFAISpecialNgCnt[n2UP]++;
 			}            
 
 			gLot.nNgCount[n2UP]++;	gLot.nTrayPutCnt[n2UP][1]++;

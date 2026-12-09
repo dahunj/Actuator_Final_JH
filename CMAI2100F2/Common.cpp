@@ -1117,7 +1117,8 @@ void CCommon::Set_LotDataClear(int nPortNo)	//nPortNo:0~5;
 	if (nPortNo < 0 || nPortNo > 5) return;
 
 	int nNo = nPortNo;
-	gLot.nUnitNgCount[nNo] = 0;
+	gLot.nFAISpecialNgCnt[nNo] = 0;
+	gLot.nCosmeticNgCnt[nNo] = 0;
 	gLot.nCmCount[nNo] = gLot.nTrayCount[nNo] = gLot.nLastCount[nNo] = gLot.nLotStatus[nNo] = gLot.nTrayOutCnt[nNo] = gLot.nGoodCount[nNo] = gLot.nNgCount[nNo] = 0;
 	gLot.nUnlGdTrayCount[nNo] = gLot.nUnlNGTrayCount[nNo] = gLot.nOutTrayCnt[nNo][0] = gLot.nOutTrayCnt[nNo][1] = gLot.nSkipCount[nNo] = gLot.nAlignCount[nNo] = 0;
 	gLot.nErrorCount[nNo] = gLot.dwErrorTime[nNo] = gLot.dwStopTime[nNo] = gMes.nLotStatus[nNo] = 0;

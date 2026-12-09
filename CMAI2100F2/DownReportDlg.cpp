@@ -45,6 +45,7 @@ BEGIN_MESSAGE_MAP(CDownReportDlg, CDialogEx)
 	ON_WM_TIMER()
 	ON_CBN_SELCHANGE(IDC_CBO_DOWNACTIONDETAIL, &CDownReportDlg::OnCbnSelchangeCboDownactiondetail)
 	ON_BN_CLICKED(IDC_BTN_REPORT, &CDownReportDlg::OnBnClickedBtnReport)
+	ON_EN_CHANGE(IDC_EDT_ACTION_DETAIL, &CDownReportDlg::OnEnChangeEdtActionDetail)
 END_MESSAGE_MAP()
 
 
@@ -324,6 +325,14 @@ void CDownReportDlg::OnBnClickedBtnReport()
 
 	strActionDetail.Empty();
 	m_edtActionDetail.GetWindowText(strActionDetail);
+
+	//Comma check 
+	if (strActionDetail.Find(',') >= 0) {
+		AfxMessageBox(_T("Commas are not allowed in Action Detail."));
+		m_edtActionDetail.SetFocus();
+		return;
+	}
+
 	if(gDown.bPDT)
 	{
 		//pass
@@ -408,4 +417,18 @@ void CDownReportDlg::OnCbnSelchangeCboDownactiondetail()
 	CString sText;
 	m_cboDownActionDetail.GetWindowText(sText);
 	m_edtActionDetail.SetWindowText(sText);
+}
+
+void CDownReportDlg::OnEnChangeEdtActionDetail()
+{
+	CString text;
+	m_edtActionDetail.GetWindowText(text);
+
+	if (text.Replace(',', ' ') == 0)
+		return;
+
+	int selectionStart, selectionEnd;
+	m_edtActionDetail.GetSel(selectionStart, selectionEnd);
+	m_edtActionDetail.SetWindowText(text);
+	m_edtActionDetail.SetSel(selectionStart, selectionEnd);
 }

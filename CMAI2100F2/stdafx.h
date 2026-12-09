@@ -257,7 +257,10 @@ typedef struct {
 	
 	int		nGoodCount[6];
 	int		nNgCount[6];
-	int		nUnitNgCount[6];
+	
+	int     nFAISpecialNgCnt[6];
+	int     nCosmeticNgCnt[6];
+
 	
 	int		nSkipCount[6];
 	int		nJudge_I[6][10][40][6];	//2:G, 3:NG,     5:BAR_NOREAD, 6:MES_NG, 7:FAI치수불량
