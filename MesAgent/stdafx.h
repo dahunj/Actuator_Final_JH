@@ -44,7 +44,7 @@
 
 // Library 추가
 #include "CSIniFile.h" 
-#include "CSServerSocket.h"
+#include "TcpServer.h"		// CSServerSocket DLL 대체 (소스 포함)
 
 
 
@@ -52,10 +52,8 @@
 
 #ifdef _DEBUG
 	#pragma comment(lib, "CSIniFileD.lib")
-	#pragma comment(lib, "CSServerSocketD.lib")
 #else
 	#pragma comment(lib, "CSIniFileR.lib")
-	#pragma comment(lib, "CSServerSocketR.lib")
 #endif
 
 #define MAIN_VERSION	"1.1.9f"	//Varo-Tray
@@ -65,8 +63,6 @@ extern CString gsCurrentDir;		// 현재 프로젝트 폴더
 typedef struct {
 	int			nHostPort;
 	CString		sEquipId;
-	BOOL		bHandlerLog;
-	BOOL		bHostLog;
 	CString		sErrFile;
 	BOOL		bJahwa;
 	CString		sOperId;

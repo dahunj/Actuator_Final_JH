@@ -18,7 +18,7 @@ protected:
 public:
 	BOOL Read_Config();
 	void Delete_LogAll();
-	void Delete_LogFile(CString sPath);
+	int  Delete_LogFile(CString sPath);	// 삭제한 파일 수 반환
 	void DoEvents(int nSleep = 0);
 };
 

@@ -11,6 +11,10 @@ using namespace JWXml;
 
 using namespace std;
 
+// Host 수신 감시 시간
+#define HOST_RECV_TIMEOUT_MS	70000	// 무수신 시 Offline 보고
+#define HOST_LINK_CLOSE_MS		140000	// 무수신 시 연결 강제 종료 (Host 재접속 유도)
+
 // CHost
 
 class CHost : public CWnd
@@ -28,7 +32,7 @@ protected:
 	afx_msg LRESULT OnServerReceive(WPARAM wClientIdx, LPARAM lServerPort);
 
 private:
-	CServerSocketCS m_Server;
+	CTcpServer m_Server;
 	
 	int		m_nClientIdx;
 	CString m_strPeerIP;
@@ -59,8 +63,10 @@ private:
 
 private:
 	void Reset_LinkState();
+	void Close_Link(LPCTSTR pszReason);
+	void Recover_ReceiveTimeout();
 	BOOL Extract_Xml(CString sXmlData);
-	BOOL Write_HostSocket(BYTE* pData, int nLength, LPCTSTR pszMessage, int nSequence);
+	BOOL Write_HostSocket(const BYTE* pData, int nLength, LPCTSTR pszMessage, int nSequence);
 
 	void Get_S1F2();	// Are You There Data ==> S1F1 응답
 	void Get_S1F3();	// 현재 Recipe ID 조회 요청
@@ -98,7 +104,8 @@ public:
 	BOOL Is_Connected() { return m_bConnected; }
 	BOOL Is_HostOnline() { return m_bHostOnline; }
 	DWORD Get_LastTime() { return m_dwLastTime; }
-	void Handle_ReceiveTimeout(DWORD dwElapsed);
+	void Check_ReceiveTimeout();	// 1초 주기 Timer 에서 호출
+	void Check_Socket() { m_Server.Check_BrokenClients(); }	// 1초 주기 Timer : 소켓 오류 연결 정리
 
 	void Set_S1F1();	// Are You There Request
 	void Set_S1F4();	// S1F3 에 대한 응답 (현재 Recipe ID 회신)

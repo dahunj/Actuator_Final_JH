@@ -15,10 +15,32 @@ CHandler g_objHandler;
 
 // CHandler
 
+// 수신 버퍼에 '\n' 없이 쌓일 수 있는 최대 크기 (초과 시 버림)
+#define HANDLER_MAX_RECV_BUFFER	(64 * 1024)
+
+// 중요 이벤트 : Handler 로그 + Event 로그(항상 기록)
+static void Handler_Event(const CString& sLog)
+{
+	g_objLogFile.Save_HandlerLog(sLog);
+	g_objLogFile.Save_EventLog("[Handler] " + sLog);
+}
+
+// 소켓 계층 로그 (연결/종료 사유, 송신 실패 등)
+static void Handler_SocketLog(BOOL bError, LPCTSTR pszMsg)
+{
+	CString strLog;
+	strLog.Format("[HandlerSocket]%s %s", bError ? " [ERROR]" : "", pszMsg);
+	Handler_Event(strLog);
+}
+
 CHandler::CHandler()
 {
 	m_bConnected = FALSE;
+	m_nClientIdx = -1;
 	m_strRecvCmd = "";
+	m_dwConnectedAt = 0;
+	m_dwDisconnectedAt = GetTickCount();
+	m_nDropCount = 0;
 }
 
 CHandler::~CHandler()
@@ -33,16 +55,33 @@ END_MESSAGE_MAP()
 
 // CHandler 메시지 처리기입니다.
 
-void CHandler::Initialize()
+void CHandler::Reset_Link()
 {
 	m_bConnected = FALSE;
-	m_nClientIdx = 0;
-	m_Server.Listen_Socket(HANDLER_PORT, this);
+	m_nClientIdx = -1;
+	m_strRecvCmd.Empty();	// 이전 연결의 미완성 데이터 제거
+}
+
+BOOL CHandler::Initialize()
+{
+	Reset_Link();
+	m_Server.Set_Logger(Handler_SocketLog);
+	BOOL bListening = m_Server.Listen_Socket(HANDLER_PORT, this);
+
+	CString strLog;
+	strLog.Format("[HandlerLink] Listen result=%s, localPort=%d", bListening ? "ok" : "failed", HANDLER_PORT);
+	Handler_Event(strLog);
+	g_objLogFile.Save_AgentLog(strLog);
+	return bListening;
 }
 
 void CHandler::Terminate()
 {
-	m_bConnected = FALSE;
+	CString strLog;
+	strLog.Format("[HandlerLink] Local close (listener stopped), connected=%d", m_bConnected);
+	Handler_Event(strLog);
+
+	Reset_Link();
 	m_Server.Close_Socket();
 	if (g_objHost.Is_Connected()) g_objHost.Set_S6F11_ControlState(2);	//1:Online, 2:Offline
 }
@@ -54,30 +93,69 @@ LRESULT CHandler::OnServerAccept(WPARAM wClientIdx, LPARAM lServerPort)
 	int nClient = (int)wClientIdx;
 	int nServerPort = (int)lServerPort;
 
-	CString strIP = "";
+	CString strIP = "", strLog;
 	UINT nPort = 0;
-	if (!m_Server.Get_ClientInfo(nClient, strIP, nPort)) return 0;
-	m_nClientIdx = nClient;
+	if (!m_Server.Get_ClientInfo(nClient, strIP, nPort)) {
+		strLog.Format("[HandlerLink] Accept notification without client info: client=%d, localPort=%d -> closing that connection",
+			nClient, nServerPort);
+		Handler_Event(strLog);
+		m_Server.Close_Client(nClient);
+		return 0;
+	}
 
-	CString strLog = "Handler Connected.";
-	g_objLogFile.Save_HandlerLog(strLog);
+	BOOL bWasConnected = m_bConnected;
+	if (bWasConnected) {
+		strLog.Format("[HandlerLink] New connection(%s:%u) replaces previous client(%d), previous sessionSec=%lu.",
+			strIP, nPort, m_nClientIdx, (GetTickCount() - m_dwConnectedAt) / 1000);
+		Handler_Event(strLog);
+	}
+
+	// Handler 는 1개만 사용 : 이전(또는 Half-open) 연결은 닫고 새 연결만 유지
+	int nKeepIdx = m_Server.Keep_OnlyClient(nClient);
+	if (nKeepIdx < 0) return 0;
+
+	Reset_Link();
+	m_nClientIdx = nKeepIdx;
+
+	strLog.Format("Handler Connected. IP(%s), Port(%u)", strIP, nPort);
+	Handler_Event(strLog);
+	if (!bWasConnected) {
+		strLog.Format("[HandlerLink] Was disconnected for %lu sec, dropped messages=%d.",
+			(GetTickCount() - m_dwDisconnectedAt) / 1000, m_nDropCount);
+		Handler_Event(strLog);
+	}
+	m_nDropCount = 0;
+	m_dwConnectedAt = GetTickCount();
 
 	CMesAgentDlg *pMainDlg = (CMesAgentDlg*)AfxGetMainWnd();
 	pMainDlg->Set_HandlerConnect(TRUE);
 
 	m_bConnected = TRUE;
 
-	if (g_objHost.Is_Connected()) g_objHost.Set_S6F11_ControlState(1);	//1:Online, 2:Offline
+	if (!bWasConnected && g_objHost.Is_Connected()) g_objHost.Set_S6F11_ControlState(1);	//1:Online, 2:Offline
 
 	return 0;
 }
 
 LRESULT CHandler::OnServerRemove(WPARAM wClientIdx, LPARAM lServerPort)
 {
-	m_bConnected = FALSE;
+	if (!m_bConnected) return 0;
 
-	CString strLog = "Handler Disconnected.";
-	g_objLogFile.Save_HandlerLog(strLog);
+	int nRemovedClient = (int)wClientIdx;
+	if (nRemovedClient != m_nClientIdx) {
+		// 소켓 라이브러리는 리스트에서 먼저 제거한 뒤 통지하므로 뒤쪽 Index 가 하나씩 당겨짐
+		if (nRemovedClient >= 0 && nRemovedClient < m_nClientIdx) --m_nClientIdx;
+		return 0;
+	}
+
+	Reset_Link();
+	m_dwDisconnectedAt = GetTickCount();
+	m_nDropCount = 0;
+
+	CString strLog;
+	strLog.Format("Handler Disconnected. sessionSec=%lu, closeError=%s",
+		(m_dwDisconnectedAt - m_dwConnectedAt) / 1000, (LPCTSTR)CTcpServer::Get_ErrorText(m_Server.Get_LastRemoveError()));
+	Handler_Event(strLog);
 
 	CMesAgentDlg *pMainDlg = (CMesAgentDlg*)AfxGetMainWnd();
 	pMainDlg->Set_HandlerConnect(FALSE);
@@ -90,29 +168,39 @@ LRESULT CHandler::OnServerRemove(WPARAM wClientIdx, LPARAM lServerPort)
 LRESULT CHandler::OnServerReceive(WPARAM wClientIdx, LPARAM lServerPort)
 {
 	int nClient = (int)wClientIdx;
-	int nServerPort = (int)lServerPort;
 
-	CString strIP = "";
-	UINT nPort = 0;
-	if (!m_Server.Get_ClientInfo(nClient, strIP, nPort)) return 0;
+	BYTE byRecv[CTcpClientSocket::RECV_BUFFER_SIZE + 1] = { 0 };
+	int nLen = m_Server.Read_Socket(nClient, byRecv);	// 통지마다 반드시 읽어서 버퍼를 비움
+	CString strLog;
+	if (!m_bConnected || nClient != m_nClientIdx) {	// 현재 Handler 연결의 데이터만 처리
+		strLog.Format("[HandlerLink] Received %d bytes from untracked client=%d (connected=%d, trackedClient=%d) -> ignored",
+			nLen, nClient, m_bConnected, m_nClientIdx);
+		Handler_Event(strLog);
+		return 0;
+	}
+	if (nLen <= 0) return 0;
 
-	BYTE byRecv[1025] = { 0 };	// Buffer 1024 -> Last 0x00
-	int nLen = m_Server.Read_Socket(nClient, byRecv);
-
-	CString strRecvSocket, strLog;
-	strRecvSocket.Format("%s", byRecv);
-	m_strRecvCmd += strRecvSocket;
+	m_strRecvCmd += CString(reinterpret_cast<LPCSTR>(byRecv), nLen);	// 수신 길이 기준 (0x00 에서 잘리지 않음)
 
 	CMesAgentDlg *pMainDlg = (CMesAgentDlg*)AfxGetMainWnd();
 	while (!m_strRecvCmd.IsEmpty()) {
 		int nStart = m_strRecvCmd.Find("@");
 		int nEnd = m_strRecvCmd.Find("\n");
 
-		if (nEnd < 0) break;	// 버퍼에 들어오는 중...
+		if (nEnd < 0) {	// 버퍼에 들어오는 중...
+			if (m_strRecvCmd.GetLength() > HANDLER_MAX_RECV_BUFFER) {
+				strLog.Format("[OnServerReceive] <<Error>> - No terminator, discard %d bytes.", m_strRecvCmd.GetLength());
+				Handler_Event(strLog);
+				m_strRecvCmd.Empty();
+			}
+			break;
+		}
 
 		if (nStart < 0 || nStart > nEnd) {
 			strLog.Format("[OnServerReceive] <<Error>> - Start(%d), End(%d).\n%s", nStart, nEnd, m_strRecvCmd);
 			g_objLogFile.Save_HandlerLog(strLog);
+			strLog.Format("[OnServerReceive] <<Error>> - Invalid frame discarded (Start=%d, End=%d), see Handler log.", nStart, nEnd);
+			g_objLogFile.Save_EventLog("[Handler] " + strLog);
 			m_strRecvCmd.Delete(0, nEnd + 1);	// 쓰레기값이 채워져 있어서...
 			continue;
 		}
@@ -732,13 +820,25 @@ void CHandler::Send_Command(CString sSend)
 {
 	CString strLog, strMsg, strSendSocket;
 
+	if (!m_bConnected) {
+		strLog.Format("[->] <<Not Connected, Dropped>> %s", sSend);
+		g_objLogFile.Save_HandlerLog(strLog);
+		if (m_nDropCount++ == 0) {	// 끊긴 뒤 첫 번째만 Event 로그 (재연결 시 개수 기록)
+			strLog.Format("[HandlerLink] Handler not connected, message dropped (further drops counted) : %s", sSend);
+			g_objLogFile.Save_EventLog("[Handler] " + strLog);
+		}
+		return;
+	}
+
 	strSendSocket.Format("@%s\n", sSend);
 
-	char chSend[2003] = { 0 };	// Max 1000
+	// 고정 크기 버퍼로 복사하지 않고 CString 버퍼를 그대로 전송 (길이 제한 없음)
 	int nLength = strSendSocket.GetLength();
-	memcpy(chSend, (LPSTR)(LPCSTR)strSendSocket, nLength);
-
-	if (!m_Server.Write_Socket(m_nClientIdx, (BYTE*)chSend, nLength)) return;
+	if (!m_Server.Write_Socket(m_nClientIdx, reinterpret_cast<const BYTE*>((LPCSTR)strSendSocket), nLength)) {
+		strLog.Format("[->] <<Write Fail>> client=%d, bytes=%d : %s", m_nClientIdx, nLength, sSend);
+		Handler_Event(strLog);
+		return;
+	}
 
 	// Handler Log ////////////////////////////////////////////////////////////
 	strLog.Format("[->] %s", sSend);

@@ -3,6 +3,8 @@
 #include "stdafx.h"
 #include "MesAgent.h"
 #include "MesAgentDlg.h"
+#include "LogFile.h"
+#include "CrashHandler.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -60,6 +62,17 @@ BOOL CMesAgentApp::InitInstance()
 	GetCurrentDirectory(1024, szCurrentDir);
 	gsCurrentDir = (CString)szCurrentDir;
 
+	// 크래시 덤프 / 응답 없음 감시 / 비정상 종료 감지 (LOG\Event, Dump 폴더)
+	CrashHandler::Install(gsCurrentDir, MAIN_VERSION);
+
+	// 소켓 초기화 (기존에는 CSServerSocket DLL 이 처리)
+	if (!AfxSocketInit()) {
+		g_objLogFile.Save_EventLog("[ERROR] Windows Socket Initialize Fail (AfxSocketInit).");
+		AfxMessageBox(_T("Windows Socket Initialize Fail !!!"));
+		CrashHandler::Uninstall();
+		return FALSE;
+	}
+
 	// 대화 상자에 셸 트리 뷰 또는
 	// 셸 목록 뷰 컨트롤이 포함되어 있는 경우 셸 관리자를 만듭니다.
 	CShellManager *pShellManager = new CShellManager;
@@ -93,7 +106,26 @@ BOOL CMesAgentApp::InitInstance()
 		delete pShellManager;
 	}
 
+	CrashHandler::Uninstall();	// 정상 종료 기록 (실행 중 표시 파일 삭제)
+
 	// 대화 상자가 닫혔으므로 응용 프로그램의 메시지 펌프를 시작하지 않고  응용 프로그램을 끝낼 수 있도록 FALSE를
 	// 반환합니다.
 	return FALSE;
+}
+
+// 메시지 처리 중 발생한 MFC 예외(CException) 기록
+// (MFC 가 예외를 잡아 메시지 박스를 띄우고 계속 실행하므로, 기록하지 않으면 원인을 알 수 없음)
+LRESULT CMesAgentApp::ProcessWndProcException(CException* e, const MSG* pMsg)
+{
+	TCHAR szError[512] = { 0 };
+	if (e != NULL) e->GetErrorMessage(szError, 511);
+
+	CString strLog;
+	strLog.Format("[EXCEPTION] MFC exception in message handler : type=%s, message=0x%04X, wParam=0x%IX, text=%s",
+		(e != NULL) ? e->GetRuntimeClass()->m_lpszClassName : "NULL",
+		(pMsg != NULL) ? pMsg->message : 0, (pMsg != NULL) ? pMsg->wParam : 0, szError);
+	g_objLogFile.Save_EventLog(strLog);
+	g_objLogFile.Save_AgentLog(strLog);
+
+	return CWinApp::ProcessWndProcException(e, pMsg);
 }

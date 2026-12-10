@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "MesAgent.h"
 #include "MesAgentDlg.h"
+#include "CrashHandler.h"
 #include "afxdialogex.h"
 
 #include "Common.h"
@@ -35,8 +36,6 @@ BEGIN_MESSAGE_MAP(CMesAgentDlg, CDialogEx)
 	ON_WM_DESTROY()
 	ON_WM_SHOWWINDOW()
 	ON_WM_TIMER()
-	ON_BN_CLICKED(IDC_CHK_HANDLER_LOG, &CMesAgentDlg::OnBnClickedChkHandlerLog)
-	ON_BN_CLICKED(IDC_CHK_HOST_LOG, &CMesAgentDlg::OnBnClickedChkHostLog)
 	ON_BN_CLICKED(IDC_BTN_HANDLER_LISTEN, &CMesAgentDlg::OnBnClickedBtnHandlerListen)
 	ON_BN_CLICKED(IDC_BTN_HOST_LISTEN, &CMesAgentDlg::OnBnClickedBtnHostListen)
 	ON_BN_CLICKED(IDC_BTN_HANDLER_CLOSE, &CMesAgentDlg::OnBnClickedBtnHandlerClose)
@@ -67,6 +66,9 @@ BOOL CMesAgentDlg::OnInitDialog()
 	g_objCommon.Create(NULL, NULL, WS_CHILD, CRect(0,0,0,0), this, 0);
 	g_objHandler.Create(NULL, NULL, WS_CHILD, CRect(0,0,0,0), this, 0);
 	g_objHost.Create(NULL, NULL, WS_CHILD, CRect(0,0,0,0), this, 0);
+
+	// 메인 화면이 60초 이상 응답하지 않으면 덤프 + Event 로그 (프로그램은 계속 실행)
+	CrashHandler::Start_HangWatch(GetSafeHwnd(), 60000);
 
 	CString sTemp;
 	sTemp.Format("MesAgent - Varo - Tray - %s", MAIN_VERSION);
@@ -121,6 +123,7 @@ BOOL CMesAgentDlg::PreTranslateMessage(MSG* pMsg)
 
 void CMesAgentDlg::OnDestroy()
 {
+	CrashHandler::Stop_HangWatch();
 	CDialogEx::OnDestroy();
 
 	g_objHost.Terminate("Application shutdown");
@@ -141,12 +144,10 @@ void CMesAgentDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 	g_objCommon.Read_Config();
 
 	SetDlgItemInt(IDC_STC_HANDLER_PORT, HANDLER_PORT);
-	((CButton*)GetDlgItem(IDC_CHK_HANDLER_LOG))->SetCheck(gData.bHandlerLog);
 	m_ledHandlerState.Off();
 	GetDlgItem(IDC_BTN_HANDLER_LISTEN)->EnableWindow(FALSE);
 	GetDlgItem(IDC_BTN_HANDLER_CLOSE)->EnableWindow(TRUE);
 
-	((CButton*)GetDlgItem(IDC_CHK_HOST_LOG))->SetCheck(gData.bHostLog);
 	m_ledHostState.Off();
 	SetDlgItemText(IDC_STC_HOST_IP, "0.0.0.0");
 
@@ -154,8 +155,13 @@ void CMesAgentDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 	sLog.Format("Program Begin - Varo - Tray ............... [%s]", MAIN_VERSION);
 	g_objLogFile.Save_AgentLog(sLog);
 
-	g_objHandler.Initialize();
+	if (!g_objHandler.Initialize()) {
+		GetDlgItem(IDC_BTN_HANDLER_LISTEN)->EnableWindow(TRUE);
+		GetDlgItem(IDC_BTN_HANDLER_CLOSE)->EnableWindow(FALSE);
+		Set_HandlerMsg("Handler listen failed.");
+	}
 	Start_HostListener();
+	g_objCommon.Delete_LogAll();	// 시작 시 1회 (07시에 프로그램이 꺼져 있던 경우 대비)
 	gData.sOperId = "00000";
 	gData.nPreEquipState = gData.nCurEquipState = 0; 
 	gData.nPreUnitState = gData.nCurUnitState = 0; 
@@ -169,41 +175,20 @@ void CMesAgentDlg::OnTimer(UINT_PTR nIDEvent)
 
 	Check_DeleteLog();	// 오래된 로그 삭제
 
-	DWORD dwTerm = GetTickCount() - g_objHost.Get_LastTime();
-	if (g_objHost.Is_Connected() && g_objHost.Is_HostOnline() && dwTerm > 70000) {
-		g_objHost.Handle_ReceiveTimeout(dwTerm);
-	}
+	g_objHandler.Check_Socket();		// 소켓 오류가 난 연결 종료 처리 (+ 로그)
+	g_objHost.Check_Socket();
+	g_objHost.Check_ReceiveTimeout();	// Host 무수신 감시 (Offline 보고 -> 연결 종료)
 
 	SetTimer(0, 1000, NULL);
 	CDialogEx::OnTimer(nIDEvent);
 }
 
-void CMesAgentDlg::OnBnClickedChkHandlerLog()
-{
-	BOOL bCheck = ((CButton*)GetDlgItem(IDC_CHK_HANDLER_LOG))->GetCheck();
-	gData.bHandlerLog = bCheck;
-
-	CIniFileCS INI(gsCurrentDir + "\\Config.ini");
-	if (!INI.Check_File()) { AfxMessageBox("Config.ini File Not Found!!!"); return; }
-	INI.Set_Bool("DATA", "HANDLER_LOG", bCheck);
-}
-
-void CMesAgentDlg::OnBnClickedChkHostLog()
-{
-	BOOL bCheck = ((CButton*)GetDlgItem(IDC_CHK_HOST_LOG))->GetCheck();
-	gData.bHostLog = bCheck;
-
-	CIniFileCS INI(gsCurrentDir + "\\Config.ini");
-	if (!INI.Check_File()) { AfxMessageBox("Config.ini File Not Found!!!"); return; }
-	INI.Set_Bool("DATA", "HOST_LOG", bCheck);
-}
-
 void CMesAgentDlg::OnBnClickedBtnHandlerListen()
 {
-	GetDlgItem(IDC_BTN_HANDLER_LISTEN)->EnableWindow(FALSE);
-	GetDlgItem(IDC_BTN_HANDLER_CLOSE)->EnableWindow(TRUE);
-
-	g_objHandler.Initialize();
+	BOOL bListening = g_objHandler.Initialize();
+	GetDlgItem(IDC_BTN_HANDLER_LISTEN)->EnableWindow(!bListening);
+	GetDlgItem(IDC_BTN_HANDLER_CLOSE)->EnableWindow(bListening);
+	if (!bListening) Set_HandlerMsg("Handler listen failed.");
 }
 
 void CMesAgentDlg::OnBnClickedBtnHostListen()

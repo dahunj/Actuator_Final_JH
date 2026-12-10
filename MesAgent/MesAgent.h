@@ -19,6 +19,7 @@ public:
 // 재정의입니다.
 public:
 	virtual BOOL InitInstance();
+	virtual LRESULT ProcessWndProcException(CException* e, const MSG* pMsg);
 
 // 구현입니다.
 	DECLARE_MESSAGE_MAP()

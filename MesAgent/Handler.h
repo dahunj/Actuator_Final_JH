@@ -26,12 +26,16 @@ protected:
 	afx_msg LRESULT OnServerReceive(WPARAM wClientIdx, LPARAM lServerPort);
 
 private:
-	CServerSocketCS m_Server;
+	CTcpServer m_Server;
 	int		m_nClientIdx;
 	BOOL	m_bConnected;
 	CString m_strRecvCmd;
+	DWORD	m_dwConnectedAt;	// 연결 시각 (세션 시간 로그용)
+	DWORD	m_dwDisconnectedAt;	// 끊긴 시각
+	int		m_nDropCount;		// 미연결 상태에서 버린 송신 메시지 수
 
 private:
+	void Reset_Link();
 	void Get_OperUpdate(CString sOperId);
 	void Get_EquipState(CString sState);	// 1:Idle, 2:Run, 3:Down
 	void Get_ErrorUpdate(CString sFlag, CString sErrNo, CString sErrCat);
@@ -75,10 +79,11 @@ private:
 
 public:
 	void Send_Command(CString sSend);
-	void Initialize();
+	BOOL Initialize();
 	void Terminate();
 
 	BOOL Is_Connected() { return m_bConnected; }
+	void Check_Socket() { m_Server.Check_BrokenClients(); }	// 1초 주기 Timer : 소켓 오류 연결 정리
 
 	void Set_ControlState(int nFlag);	// 1:Online, 2:Offline
 	void Set_LotStart();

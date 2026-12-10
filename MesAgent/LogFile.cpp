@@ -26,9 +26,9 @@ void CLogFile::Create_Folder(CString sPath)
 	CreateDirectory(sPath, NULL);
 }
 
-void CLogFile::Save_AgentLog(CString sLog)
+void CLogFile::Write_Log(LPCTSTR pszFolder, const CString& sLog)
 {
-	CString strPath = gsCurrentDir + "\\LOG\\Agent";
+	CString strPath = gsCurrentDir + "\\LOG\\" + pszFolder;
 
 	Create_Folder(strPath);
 
@@ -39,7 +39,7 @@ void CLogFile::Save_AgentLog(CString sLog)
 	strFile.Format("%s\\%04d%02d%02d.txt", strPath, time.wYear, time.wMonth, time.wDay);
 
 	CFile file;
-	if (file.Open(strFile, CFile::modeCreate | CFile::modeNoTruncate | CFile::modeWrite)) {
+	if (file.Open(strFile, CFile::modeCreate | CFile::modeNoTruncate | CFile::modeWrite | CFile::shareDenyNone)) {
 		try {
 			file.SeekToEnd();
 
@@ -52,66 +52,26 @@ void CLogFile::Save_AgentLog(CString sLog)
 			pEx->Delete();
 		}
 	}
+}
+
+void CLogFile::Save_EventLog(CString sLog)
+{
+	Write_Log("Event", sLog);
+}
+
+void CLogFile::Save_AgentLog(CString sLog)
+{
+	Write_Log("Agent", sLog);
 }
 
 void CLogFile::Save_HandlerLog(CString sLog)
 {
-	if (!gData.bHandlerLog) return;
-
-	CString strPath = gsCurrentDir + "\\LOG\\Handler";
-
-	Create_Folder(strPath);
-
-	SYSTEMTIME time;
-	GetLocalTime(&time);
-
-	CString strFile, strSave;
-	strFile.Format("%s\\%04d%02d%02d.txt", strPath, time.wYear, time.wMonth, time.wDay);
-
-	CFile file;
-	if (file.Open(strFile, CFile::modeCreate | CFile::modeNoTruncate | CFile::modeWrite)) {
-		try {
-			file.SeekToEnd();
-
-			strSave.Format("[%02d:%02d:%02d %03d] %s\r\n", time.wHour, time.wMinute, time.wSecond, time.wMilliseconds, sLog);
-
-			file.Write(strSave, strSave.GetLength());
-			file.Close();
-
-		} catch (CFileException *pEx) {
-			pEx->Delete();
-		}
-	}
+	Write_Log("Handler", sLog);	// 항상 기록
 }
 
 void CLogFile::Save_HostLog(CString sLog)
 {
-	if (!gData.bHostLog) return;
-
-	CString strPath = gsCurrentDir + "\\LOG\\Host";
-
-	Create_Folder(strPath);
-
-	SYSTEMTIME time;
-	GetLocalTime(&time);
-
-	CString strFile, strSave;
-	strFile.Format("%s\\%04d%02d%02d.txt", strPath, time.wYear, time.wMonth, time.wDay);
-
-	CFile file;
-	if (file.Open(strFile, CFile::modeCreate | CFile::modeNoTruncate | CFile::modeWrite)) {
-		try {
-			file.SeekToEnd();
-
-			strSave.Format("[%02d:%02d:%02d %03d] %s\r\n", time.wHour, time.wMinute, time.wSecond, time.wMilliseconds, sLog);
-
-			file.Write(strSave, strSave.GetLength());
-			file.Close();
-
-		} catch (CFileException *pEx) {
-			pEx->Delete();
-		}
-	}
+	Write_Log("Host", sLog);	// 항상 기록
 }
 
 ///////////////////////////////////////////////////////////////////////////////
