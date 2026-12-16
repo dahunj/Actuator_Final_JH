@@ -252,6 +252,7 @@ void CErrorDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 		}
 		else
 		{   
+			gDown.nCurrStatus = eEquipState::DOWN;
 			g_objMesAgent.Set_EquipState(eEquipState::DOWN);    
 			g_objMesAgent.Set_UnitState(eEquipState::DOWN);    
 			

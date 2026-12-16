@@ -24,11 +24,11 @@ namespace {
 		OCAP_ALARM_DATA alarm; alarm.nError = nError; alarm.sLotID = sLotID;
 		BOOL bMeasureError = nError == 9184 || nError == 9188;
 		CString sAction;
-		if (bMeasureError) sAction = "설비 문제여부를 확인해야 합니다.";
+		if (bMeasureError) sAction = "";
 		else {
-			sAction = bFAI ? "DFA공정에 내용전달 해주세요." : "외관 공정에 내용전달 해주세요.";
+			sAction = bFAI ? "" : "";
 			if (nError != 9181 && nError != 9185)
-				sAction += " AVI Master Sample 투입하여 Correlation 이상여부를 확인해 주세요.";
+				sAction += "";
 		}
 		alarm.sMessage.Format(" #==> [%s] %s [%0.3lf%%] 발생했습니다. (설정: %0.3lf%%). 연속 %d Lot 발생되었습니다.#      %s#      [Lot ID: %s]",
 			sName, bMeasureError ? "측정 Error" : "불량률이", dRate, dThreshold, nCount, sAction, sLotID);
