@@ -71,7 +71,8 @@ void CTcpClientSocket::OnReceive(int nErrorCode)
 		if (nError != WSAEWOULDBLOCK) Mark_Broken(nError, "Receive");
 		return;
 	}
-	if (nRead <= 0) return;			// 0 : 상대방 종료 (OnClose 가 이어서 호출됨)
+	if (nRead <= 0) return;		
+	//“0: 상대 송신 종료(EOF). 연결 정리는 FD_CLOSE의 OnClose에서 처리”
 
 	m_dwRecvBytes += nRead;
 	m_nReadLen = nRead;
