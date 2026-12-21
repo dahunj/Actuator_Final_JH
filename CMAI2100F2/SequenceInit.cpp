@@ -212,7 +212,6 @@ BOOL CSequenceInit::Initial_MainRun()
 		gData.bElevatorWorking[eElevator::Unload2] = FALSE;	
 
 		g_objLogFile.Save_HandlerLog("[Initial Sequence - Main] start");
-		gDown.nCurrStatus = eEquipState::RUN;
 		g_objMesAgent.Set_EquipState(eEquipState::RUN);	
 		g_objMesAgent.Set_UnitState(eEquipState::RUN);
 
@@ -381,7 +380,6 @@ BOOL CSequenceInit::Initial_MainRun()
 		// 변수 초기화
 		g_objSequenceMain.Reset_MainRunCase();
 		g_objSequenceMain.Set_ClearRunData(0);
-		gDown.nCurrStatus = eEquipState::IDLE;
 		g_objMesAgent.Set_EquipState(eEquipState::IDLE);
 		g_objMesAgent.Set_UnitState(eEquipState::IDLE);
 

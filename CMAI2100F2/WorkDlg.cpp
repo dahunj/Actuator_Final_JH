@@ -338,7 +338,6 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 				g_objSequenceMain.Begin_MainRunThread();
 
 				pMainDlg->Set_EquipRunStart();
-				gDown.nCurrStatus = eEquipState::RUN;
 				g_objMesAgent.Set_EquipState(eEquipState::RUN);	
 				g_objMesAgent.Set_UnitState(eEquipState::RUN);
 
@@ -391,7 +390,6 @@ void CWorkDlg::OnTimer(UINT_PTR nIDEvent)
 
 			if(gDown.bDownClear && !gDown.bDownHappen)
 			{
-				gDown.nCurrStatus = eEquipState::IDLE;
 				g_objMesAgent.Set_EquipState(eEquipState::IDLE);	
 				g_objMesAgent.Set_UnitState(eEquipState::IDLE);	
 			}			
@@ -1730,8 +1728,6 @@ LRESULT CWorkDlg::OnJobComplete(WPARAM wParam, LPARAM lParam)
 
 	if (gData.nLanguage == 0) g_objCommon.Show_MsgBox(1, "Job ¿Ï·á.");
 	else					  g_objCommon.Show_MsgBox(1, "Job complete.");
-
-	gDown.nCurrStatus = eEquipState::IDLE;
 	g_objMesAgent.Set_EquipState(eEquipState::IDLE);	
 	g_objMesAgent.Set_UnitState(eEquipState::IDLE);
 

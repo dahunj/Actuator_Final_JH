@@ -78,7 +78,7 @@
 //****************************************************************************
 #define NEW_FINAL		//자화 Final #2호기
 //****************************************************************************
-#define AJIN_BOARD_USE
+//#define AJIN_BOARD_USE
 
 #ifdef NEW_FINAL
 	#define MAIN_VERSION	"Vf 2.7.1"
@@ -398,13 +398,10 @@ typedef struct
 
 	BOOL			bPDT;
 
-	DWORD           dwDownStartTick;
+	DWORD            dwDownStartTick;
 
-	CString         sDownStartTime;
-	CString         sDownEndTime;
-
-	int				nCurrStatus;
-
+	CString            sDownStartTime;
+	CString            sDownEndTime;
 
 } GLOVAL_DOWN;
 
