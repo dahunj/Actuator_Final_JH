@@ -179,11 +179,7 @@ void CDownReportDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 	if (bShow) 
 	{
 		g_objLogFile.Save_HandlerLog("[Down Report] Down Report Show");
-
-		g_objMesAgent.Set_EquipState(eEquipState::DOWN);    
-		g_objMesAgent.Set_UnitState(eEquipState::DOWN);
-				
-
+		
 		CString sTempCat;
 		sTempCat.Format("00004%s", gAlm.sAlmCatMajor);
 
@@ -200,7 +196,6 @@ void CDownReportDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 			AfxMessageBox("ErrorList.ini File Not Found!!!");
 			return;
 		}
-
 		
 		////////////////////// Down Action 
 		int nIndex = 0;
@@ -242,7 +237,10 @@ void CDownReportDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 		CString strTime;
 		if(gDown.bPDT) 
 		{
-			gDown.sDownStartTime.Format("%04d%02d%02d%02d%02d%02d", time.wYear, time.wMonth, time.wDay,time.wHour, time.wMinute, time.wSecond);
+			g_objMesAgent.Set_EquipState(eEquipState::DOWN);    
+			g_objMesAgent.Set_UnitState(eEquipState::DOWN);
+
+			//gDown.sDownStartTime.Format("%04d%02d%02d%02d%02d%02d", time.wYear, time.wMonth, time.wDay,time.wHour, time.wMinute, time.wSecond);
 			strTime.Format("%04d-%02d-%02d %02d:%02d:%02d", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond);			
 		}
 		else
