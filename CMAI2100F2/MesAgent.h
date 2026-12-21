@@ -49,6 +49,7 @@ private:
 	void Get_DownActionCode(CString sData);
 
 	void Send_Command(CString sSend);
+	void Get_DownStartTime(CString sData);
 
 public:
 	void Initialize();

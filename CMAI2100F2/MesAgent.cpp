@@ -148,8 +148,10 @@ LRESULT CMesAgent::OnClientReceive(WPARAM wParam, LPARAM lParam)
 			if (strOp == "CANCEL") Get_LotCancel(strArg[0], strArg[1],  strArg[2]);
 
 		}
-		else if (strCmd == "TIME") {
+		else if (strCmd == "TIME") 
+		{
 			if (strOp == "UPDATE") Get_TimeSync();
+			if (strOp == "DOWNSTART") Get_DownStartTime(strArg[0]);        
 
 		} else if (strCmd == "RECIPE") {
 			if (strOp == "REQUEST") Get_RecipeList(strArg[0]);
@@ -190,6 +192,12 @@ void CMesAgent::OnTimer(UINT_PTR nIDEvent)
 
 ///////////////////////////////////////////////////////////////////////////////
 // Get Command
+
+void CMesAgent::Get_DownStartTime(CString sData)
+{
+	gDown.sDownStartTime = sData;
+}
+
 
 void CMesAgent::Get_ControlState(CString sFlag)
 {
