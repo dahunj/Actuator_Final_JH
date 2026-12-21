@@ -620,7 +620,7 @@ void CHost::Get_S2F31()
 
 	// PC Time set처리
 	// UAC disable: 컴푸터.속성.관리센터.사용자 계정 컨터롤 설정변경.알리지 않음.저장
-	//ShellExecute(NULL, "open", "cmd.exe", "/c time hh:mm:ss.sss", NULL, SW_HIDE);
+	ShellExecute(NULL, "open", "cmd.exe", "/c time hh:mm:ss.sss", NULL, SW_HIDE);
 
 	SYSTEMTIME sysTime;
 	GetLocalTime(&sysTime);
@@ -634,7 +634,7 @@ void CHost::Get_S2F31()
 	sysTime.wSecond = atoi(m_strSetTime.Mid(12, 2));
 
 	// 사용프로잭트속성.구성속성.링커.매니페스트파일(asInvoker->highestAvailable)
-//	BOOL bOk = SetLocalTime(&sysTime);
+	BOOL bOk = SetLocalTime(&sysTime);
 
 	Set_S2F32();
 	g_objHandler.Set_TimeSync();
