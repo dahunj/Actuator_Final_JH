@@ -100,6 +100,9 @@ public:
 
 	void Set_IdleReasonCode(map<CString, CString>& data);
 	void Set_DownActionCode(map<CString, CString>& data);
+
+	void Set_DownStartTime(CString sTime);
+
 //	void Set_MGZConfirm();
 //	void Set_MGZCancel();
 //	void Set_CarrierConfirm();

@@ -1116,6 +1116,11 @@ void CHost::Set_S6F11_EquipState(int nState, int nErrNo, int nErrCat)
 	CString strTime;
 	strTime.Format("%04d%02d%02d%02d%02d%02d", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond);
 
+	if(gData.nCurEquipState == 3)
+	{
+		g_objHandler.Set_DownStartTime(strTime);
+	}
+
 	CString strSend = "<?xml version=\"1.0\" encoding=\"utf-16\"?>" + CRLF;
 
 	strSend += "<EIF VERSION=\"2.0\" ID=\"S6F11\" NAME=\"Event Report\">" + CRLF;
