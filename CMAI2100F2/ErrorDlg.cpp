@@ -243,15 +243,15 @@ void CErrorDlg::OnShowWindow(BOOL bShow, UINT nStatus)
 		CString strCat, strTemp;
 
 		int nIndex = 0;
-		gAlm.sAlmCatMajor.Empty();
-		gAlm.sAlmCatMiddle.Empty();
-
 		if(gDown.bDownHappen && !gDown.bDownClear)
 		{
 			//pass
 		}
 		else
 		{   
+			gAlm.sAlmCatMajor.Empty();
+			gAlm.sAlmCatMiddle.Empty();
+
 			g_objMesAgent.Set_EquipState(eEquipState::DOWN);    
 			g_objMesAgent.Set_UnitState(eEquipState::DOWN);    
 			
