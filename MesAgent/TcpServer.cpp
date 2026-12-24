@@ -412,7 +412,8 @@ void CTcpServer::Remove_Client(CTcpClientSocket* pClient, int nErrorCode, BOOL b
 	} else {
 		// nErrorCode 0 : 상대방이 연결을 닫음(FIN) - 상대 프로그램 종료(정상/강제 종료 모두 해당)
 		// 그 외       : RST(상대 비정상 종료), Keep-Alive/재전송 타임아웃(케이블/전원/네트워크) 등
-		Log(nErrorCode != 0 || nPending > 0, "Closed by peer %s : %s, unsent=%d bytes",
+		Log(nErrorCode != 0 || nPending > 0, "%s %s : %s, unsent=%d bytes",
+			nErrorCode == WSAECONNABORTED ? "Connection aborted" : "Closed by peer",
 			(LPCTSTR)Describe_Client(pClient),
 			nErrorCode == 0 ? "peer closed connection (FIN: peer program exited or closed socket)" : (LPCTSTR)Get_ErrorText(nErrorCode),
 			nPending);
